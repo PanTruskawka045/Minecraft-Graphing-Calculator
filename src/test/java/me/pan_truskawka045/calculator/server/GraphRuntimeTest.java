@@ -1,7 +1,6 @@
 package me.pan_truskawka045.calculator.server;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import me.pan_truskawka045.calculator.chat.CommandResult;
 import io.netty.buffer.ByteBuf;
 import me.pan_truskawka045.calculator.entity.TextDisplayEntity;
 import me.pan_truskawka045.calculator.graph.GraphColor;
@@ -55,9 +54,8 @@ class GraphRuntimeTest {
         runtime.initializeScene();
         int axisCount = runtime.state().axisEntityIds().size();
 
-        CommandResult result = runtime.handleCommand("/graph clear");
+        runtime.handleCommand("/graph clear");
 
-        assertTrue(result.clearSurface());
         assertEquals(axisCount, runtime.state().axisEntityIds().size());
         assertEquals(0, runtime.state().surfaceEntityIds().size());
         assertEquals(axisCount, runtime.tracker().entities().size());
@@ -130,9 +128,8 @@ class GraphRuntimeTest {
         runtime.handleDialogPayload(Map.of("action", "graph_submit", "equation", "x + z", "precision", "10"));
         int oldSurfaceCount = runtime.state().surfaceEntityIds().size();
 
-        CommandResult invalid = runtime.handleDialogPayload(Map.of("action", "graph_submit", "equation", "sin(x, z)", "precision", "12"));
+        runtime.handleDialogPayload(Map.of("action", "graph_submit", "equation", "sin(x, z)", "precision", "12"));
 
-        assertTrue(invalid.openDialog());
         assertEquals("x + z", runtime.state().equation());
         assertEquals(10, runtime.state().precision());
         assertEquals(oldSurfaceCount, runtime.state().surfaceEntityIds().size());
@@ -143,14 +140,13 @@ class GraphRuntimeTest {
         GraphRuntime runtime = new GraphRuntime(ServerConfig.defaults(), tempDir.resolve("graph-state.json"));
         runtime.initializeScene();
 
-        CommandResult result = runtime.handleDialogPayload(Map.of(
+        runtime.handleDialogPayload(Map.of(
             "action", "graph_submit",
             "equation", "x + z",
             "precision", "10",
             "color", "red"
         ));
 
-        assertTrue(result.sceneChanged());
         assertEquals(GraphColor.RED, runtime.state().graphColor());
         TextDisplayEntity surfaceDisplay = runtime.tracker().entities().stream()
             .filter(entity -> runtime.state().surfaceEntityIds().contains(entity.entityId()))
@@ -171,10 +167,8 @@ class GraphRuntimeTest {
         int oldSurfaceCount = runtime.state().surfaceEntityIds().size();
         runtime.drainSceneUpdatePackets();
 
-        CommandResult result = runtime.handleDialogPayload(Map.of("action", "unexpected_action"));
+        runtime.handleDialogPayload(Map.of("action", "unexpected_action"));
 
-        assertTrue(result.openDialog());
-        assertTrue(result.message().contains("Unsupported dialog action"));
         assertEquals("x + z", runtime.state().equation());
         assertEquals(10, runtime.state().precision());
         assertEquals(oldSurfaceCount, runtime.state().surfaceEntityIds().size());
@@ -186,12 +180,9 @@ class GraphRuntimeTest {
         GraphRuntime runtime = new GraphRuntime(ServerConfig.defaults(), tempDir.resolve("graph-state.json"));
         runtime.initializeScene();
 
-        CommandResult result = runtime.handleDialogPayload(Map.of("action", "graph_submit", "equation", "x + z", "precision", "999"));
+        runtime.handleDialogPayload(Map.of("action", "graph_submit", "equation", "x + z", "precision", "999"));
 
-        assertTrue(result.sceneChanged());
         assertEquals(ServerConfig.defaults().getMaxPrecision(), runtime.state().precision());
-        assertTrue(result.message().contains("requested 999"));
-        assertTrue(result.message().contains("limited to " + ServerConfig.defaults().getMaxPrecision()));
     }
 
     @Test
@@ -199,9 +190,8 @@ class GraphRuntimeTest {
         GraphRuntime runtime = new GraphRuntime(ServerConfig.defaults(), tempDir.resolve("graph-state.json"));
         runtime.renderEquation("x + z", 10);
 
-        CommandResult result = runtime.handleDialogPayload(Map.of("action", "graph_cancel"));
+        runtime.handleDialogPayload(Map.of("action", "graph_cancel"));
 
-        assertFalse(result.openDialog());
         assertEquals("x + z", runtime.state().equation());
         assertEquals(10, runtime.state().precision());
     }
@@ -211,9 +201,8 @@ class GraphRuntimeTest {
         GraphRuntime runtime = new GraphRuntime(ServerConfig.defaults(), tempDir.resolve("graph-state.json"));
         runtime.initializeScene();
 
-        CommandResult result = runtime.handleCommand("/graph set 9 x + z");
+        runtime.handleCommand("/graph set 9 x + z");
 
-        assertFalse(result.openDialog());
         assertEquals("x + z", runtime.state().equation());
         assertEquals(9, runtime.state().precision());
         List<ByteBuf> packets = runtime.drainSceneUpdatePackets();
@@ -229,10 +218,8 @@ class GraphRuntimeTest {
         int oldSurfaceCount = runtime.state().surfaceEntityIds().size();
         runtime.drainSceneUpdatePackets();
 
-        CommandResult result = runtime.handleCommand("/graph set high x + z");
+        runtime.handleCommand("/graph set high x + z");
 
-        assertFalse(result.handled());
-        assertEquals("Precision must be an integer", result.message());
         assertEquals("x + z", runtime.state().equation());
         assertEquals(8, runtime.state().precision());
         assertEquals(oldSurfaceCount, runtime.state().surfaceEntityIds().size());
@@ -240,28 +227,13 @@ class GraphRuntimeTest {
     }
 
     @Test
-    void infoCommandReportsConfiguredRanges() {
-        ServerConfig config = new ServerConfig("127.0.0.1", 25565, 4, 4, "graph_world",
-            "sin(x) * cos(z)", -2.0, 3.0, -4.0, 5.0, -6.0, 7.0, 1.0, 12, 96, 20_000, 60_000, 2_000, false);
-        GraphRuntime runtime = new GraphRuntime(config, tempDir.resolve("graph-state.json"));
-
-        CommandResult result = runtime.handleCommand("/graph info");
-
-        assertEquals("Equation: sin(x) * cos(z), precision: 12, xRange: [-2.0, 3.0], zRange: [-4.0, 5.0], yRange: [-6.0, 7.0]",
-            result.message());
-    }
-
-    @Test
     void graphSetCommandWarnsWhenPrecisionIsLimited() {
         GraphRuntime runtime = new GraphRuntime(ServerConfig.defaults(), tempDir.resolve("graph-state.json"));
         runtime.initializeScene();
 
-        CommandResult result = runtime.handleCommand("/graph set 999 x + z");
+        runtime.handleCommand("/graph set 999 x + z");
 
-        assertTrue(result.sceneChanged());
         assertEquals(ServerConfig.defaults().getMaxPrecision(), runtime.state().precision());
-        assertTrue(result.message().contains("requested 999"));
-        assertTrue(result.message().contains("limited to " + ServerConfig.defaults().getMaxPrecision()));
     }
 
     @Test
@@ -272,9 +244,8 @@ class GraphRuntimeTest {
         int oldSurfaceCount = runtime.state().surfaceEntityIds().size();
         runtime.drainSceneUpdatePackets();
 
-        CommandResult result = runtime.handleCommand("/graph set 8 " + "x".repeat(EquationParser.MAX_EXPRESSION_LENGTH + 1));
+        runtime.handleCommand("/graph set 8 " + "x".repeat(EquationParser.MAX_EXPRESSION_LENGTH + 1));
 
-        assertTrue(result.openDialog());
         assertEquals("x + z", runtime.state().equation());
         assertEquals(8, runtime.state().precision());
         assertEquals(oldSurfaceCount, runtime.state().surfaceEntityIds().size());
@@ -287,10 +258,8 @@ class GraphRuntimeTest {
         runtime.initializeScene();
         runtime.drainSceneUpdatePackets();
 
-        CommandResult result = runtime.handleCommand("/graph debug triangle");
+        runtime.handleCommand("/graph debug triangle");
 
-        assertTrue(result.sceneChanged());
-        assertEquals("Debug triangle rendered", result.message());
         assertEquals(GraphRenderer.displaysPerRenderedTriangle(), runtime.state().surfaceEntityIds().size());
         List<ByteBuf> packets = runtime.drainSceneUpdatePackets();
         assertFalse(packets.isEmpty());
@@ -307,10 +276,8 @@ class GraphRuntimeTest {
         int oldSurfaceCount = runtime.state().surfaceEntityIds().size();
         runtime.drainSceneUpdatePackets();
 
-        CommandResult result = runtime.handleCommand("/graph set 512 x + z");
+        runtime.handleCommand("/graph set 512 x + z");
 
-        assertTrue(result.openDialog());
-        assertTrue(result.message().contains("timed out"));
         assertEquals("x + z", runtime.state().equation());
         assertEquals(8, runtime.state().precision());
         assertEquals(oldSurfaceCount, runtime.state().surfaceEntityIds().size());

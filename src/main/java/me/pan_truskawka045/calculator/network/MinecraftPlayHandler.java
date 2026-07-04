@@ -4,7 +4,6 @@ import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
-import me.pan_truskawka045.calculator.chat.CommandResult;
 import me.pan_truskawka045.calculator.network.packet.serverbound.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,18 +26,7 @@ final class MinecraftPlayHandler {
             case ProtocolRegistry.Play.SERVERBOUND_CHAT_COMMAND -> {
                 ServerBoundChatCommandPacket chatCommand = ServerBoundChatCommandPacket.deserialize(packet);
                 String command = chatCommand.command();
-                CommandResult result = connection.runtime.handleCommand("/" + command);
-                connection.sendCommandResult(ctx, result);
-                switch (command.toLowerCase()) {
-                    case "graph debug axes" -> {
-                        int sent = connection.sendTrackedScene(ctx, connection.runtime.currentSceneEntities());
-                        LOGGER.info("Sent {} prepared scene packets for debug axes", sent);
-                    }
-                    case "graph debug packets" ->
-                            connection.writeRawPacket(ctx, ClientboundPlayPackets.systemChat(connection.packetDebugReport(), false));
-                    default -> {
-                    }
-                }
+                connection.runtime.handleCommand("/" + command, connection.player);
             }
             case ProtocolRegistry.Play.SERVERBOUND_CHAT -> {
                 ServerBoundChatPacket chat = ServerBoundChatPacket.deserialize(packet);
@@ -56,8 +44,7 @@ final class MinecraftPlayHandler {
             }
             case ProtocolRegistry.Play.SERVERBOUND_CUSTOM_CLICK_ACTION -> {
                 ServerBoundCustomClickActionPacket customClickAction = ServerBoundCustomClickActionPacket.deserialize(packet);
-                CommandResult result = connection.runtime.handleDialogPayload(customClickAction.payload());
-                connection.sendCommandResult(ctx, result);
+                connection.runtime.handleDialogPayload(customClickAction.payload(), connection.player);
             }
             case ProtocolRegistry.Play.SERVERBOUND_KEEP_ALIVE -> {
                 ServerBoundKeepAlivePacket keepAlivePacket = ServerBoundKeepAlivePacket.deserialize(packet);

@@ -54,6 +54,13 @@ public final class Player extends Entity {
         sendPacket(ClientboundPlayPackets.systemChat(message, overlay));
     }
 
+    public void sendMessageLater(String message) {
+        ChannelHandlerContext currentContext = context;
+        if (currentContext != null && currentContext.channel().isActive()) {
+            currentContext.executor().execute(() -> sendMessage(message));
+        }
+    }
+
     public void sendColoredMessage(String message, int rgb) {
         sendPacket(ClientboundPlayPackets.coloredSystemChat(message, rgb, false));
     }
@@ -118,6 +125,17 @@ public final class Player extends Entity {
         } else {
             currentContext.executor().execute(() -> connection.sendSharedCurrentScene(currentContext));
         }
+    }
+
+    public void refreshCurrentSceneLater() {
+        ChannelHandlerContext currentContext = context;
+        if (currentContext != null && currentContext.channel().isActive()) {
+            currentContext.executor().execute(this::refreshCurrentScene);
+        }
+    }
+
+    public String packetDebugReport() {
+        return connection.packetDebugReport();
     }
 
     public void sendPacket(ByteBuf packet) {

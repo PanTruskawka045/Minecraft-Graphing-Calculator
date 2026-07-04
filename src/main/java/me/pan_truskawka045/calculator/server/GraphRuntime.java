@@ -1,8 +1,6 @@
 package me.pan_truskawka045.calculator.server;
 
 import io.netty.buffer.ByteBuf;
-import me.pan_truskawka045.calculator.chat.CommandDispatcher;
-import me.pan_truskawka045.calculator.chat.CommandResult;
 import me.pan_truskawka045.calculator.dialog.DialogResponse;
 import me.pan_truskawka045.calculator.dialog.DialogResponseParser;
 import me.pan_truskawka045.calculator.dialog.DialogService;
@@ -14,6 +12,7 @@ import me.pan_truskawka045.calculator.graph.*;
 import me.pan_truskawka045.calculator.math.EquationException;
 import me.pan_truskawka045.calculator.network.Player;
 import me.pan_truskawka045.calculator.network.ScenePacketBuilder;
+import me.pan_truskawka045.calculator.server.command.GraphCommandHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,7 +32,7 @@ public final class GraphRuntime implements AutoCloseable {
     private final GraphState state;
     private final EntityTracker tracker;
     private final GraphRenderer renderer;
-    private final CommandDispatcher commandDispatcher;
+    private final GraphCommandHandler commandHandler;
     private final DialogService dialogService;
     private final ScenePacketBuilder scenePacketBuilder = new ScenePacketBuilder();
     private final ExecutorService renderExecutor;
@@ -60,8 +59,7 @@ public final class GraphRuntime implements AutoCloseable {
         this.state = GraphState.load(statePath, config.getDefaultEquation(), settings.precision());
         this.tracker = new EntityTracker();
         this.renderer = new GraphRenderer(new EntityIdAllocator(), tracker);
-        this.commandDispatcher = new CommandDispatcher(state, config.getDefaultEquation(), settings.precision(),
-                settings.xMin(), settings.xMax(), settings.zMin(), settings.zMax(), settings.yMin(), settings.yMax());
+        this.commandHandler = new GraphCommandHandler(this);
         this.dialogService = new DialogService(config, state);
         this.renderExecutor = Executors.newSingleThreadExecutor(r -> {
             Thread thread = new Thread(r, "graph-renderer");
@@ -86,64 +84,34 @@ public final class GraphRuntime implements AutoCloseable {
         }
     }
 
-    public synchronized CommandResult handleCommand(String rawCommand) {
-        CommandResult result;
-        try {
-            result = commandDispatcher.dispatch(rawCommand);
-        } catch (RuntimeException e) {
-            return CommandResult.message("Command failed: " + e.getMessage());
-        }
-        if (!result.handled()) {
-            return result;
-        }
-        if (result.openDialog()) {
-            EquationDialog dialog = currentEquationDialog();
-            return CommandResult.dialog("Opening graph dialog: " + dialog.equationInitialValue() + " @ " + dialog.precisionInitialValue());
-        }
-        if (result.clearSurface()) {
-            List<Integer> removedIds = state.surfaceEntityIds();
-            renderer.clearSurface(state);
-            queueSceneUpdate(removedIds, List.of());
-        } else if (result.resetGraph()) {
-            try {
-                renderEquationAndQueueUpdateWithTimeout(result.equation(), result.precision());
-                return CommandResult.sceneChanged(result.message());
-            } catch (RuntimeException e) {
-                return CommandResult.dialog("Reset failed: " + e.getMessage());
-            }
-        } else if (result.equation() != null) {
-            try {
-                renderEquationAndQueueUpdateWithTimeout(result.equation(), result.precision());
-                return CommandResult.sceneChanged(renderedMessage(state.equation(), result.precision()));
-            } catch (RuntimeException e) {
-                return CommandResult.dialog("Invalid equation: " + e.getMessage());
-            }
-        } else if (isDebugTriangleCommand(rawCommand)) {
-            List<Integer> removedIds = state.surfaceEntityIds();
-            List<Entity> displays = renderer.renderDebugTriangle(state, settings);
-            LOGGER.info("Rendered debug triangle: displayEntities={}", displays.size());
-            queueSceneUpdate(removedIds, state.surfaceEntityIds());
-            return CommandResult.sceneChanged("Debug triangle rendered");
-        }
-        persistQuietly();
-        return result;
+    public synchronized void handleCommand(String rawCommand) {
+        commandHandler.handle(rawCommand, null);
+    }
+
+    public synchronized void handleCommand(String rawCommand, Player player) {
+        commandHandler.handle(rawCommand, player);
     }
 
     public synchronized EquationDialog currentEquationDialog() {
         return dialogService.equationDialog();
     }
 
-    public synchronized CommandResult handleDialogPayload(java.util.Map<String, String> payload) {
+    public synchronized void handleDialogPayload(java.util.Map<String, String> payload) {
+        handleDialogPayload(payload, null);
+    }
+
+    public synchronized void handleDialogPayload(java.util.Map<String, String> payload, Player player) {
         try {
             DialogResponse response = DialogResponseParser.parse(payload);
             if (response instanceof DialogResponse.Cancel) {
-                return CommandResult.message("Graph update cancelled");
+                reply(player, "Graph update cancelled");
+                return;
             }
             DialogResponse.Submit submit = (DialogResponse.Submit) response;
             renderEquationAndQueueUpdateWithTimeout(submit.equation(), submit.precision(), submit.color());
-            return CommandResult.sceneChanged(renderedMessage(submit.equation(), submit.precision()));
+            replyWithSceneChange(player, renderedMessage(submit.equation(), submit.precision()));
         } catch (RuntimeException e) {
-            return CommandResult.dialog("Invalid dialog response: " + e.getMessage());
+            replyWithDialog(player, "Invalid dialog response: " + e.getMessage());
         }
     }
 
@@ -242,6 +210,29 @@ public final class GraphRuntime implements AutoCloseable {
         }
     }
 
+    public void reply(Player player, String message) {
+        if (player != null) {
+            player.sendMessage(message);
+        }
+    }
+
+    public void replyWithDialog(Player player, String message) {
+        reply(player, message);
+        if (player != null) {
+            player.showDialog(currentEquationDialog());
+        }
+    }
+
+    public void replyWithSceneChange(Player player, String message) {
+        reply(player, message);
+        if (player != null) {
+            SceneUpdate update = drainSceneUpdate();
+            broadcastGraphChanged(player, update, message);
+            LOGGER.info("{} changed graph scene; broadcast update removed={} added={}",
+                    player.name(), update.removedEntityIds().size(), update.addedEntities().size());
+        }
+    }
+
     private void broadcastColoredMessage(String message, int rgb) {
         for (Player player : players) {
             player.sendColoredMessage(message, rgb);
@@ -252,7 +243,7 @@ public final class GraphRuntime implements AutoCloseable {
         return closed.get();
     }
 
-    private GraphMesh renderEquationAndQueueUpdateWithTimeout(String expression, int precision) {
+    public GraphMesh renderEquationAndQueueUpdateWithTimeout(String expression, int precision) {
         return renderEquationAndQueueUpdateWithTimeout(expression, precision, state.graphColor());
     }
 
@@ -302,7 +293,7 @@ public final class GraphRuntime implements AutoCloseable {
         persistQuietly();
     }
 
-    private void queueSceneUpdate(List<Integer> removedIds, List<Integer> addedIds) {
+    public void queueSceneUpdate(List<Integer> removedIds, List<Integer> addedIds) {
         sceneUpdateQueue.queue(removedIds, addedIds, tracker.entities());
     }
 
@@ -312,6 +303,22 @@ public final class GraphRuntime implements AutoCloseable {
 
     public EntityTracker tracker() {
         return tracker;
+    }
+
+    public GraphSettings settings() {
+        return settings;
+    }
+
+    public GraphRenderer renderer() {
+        return renderer;
+    }
+
+    public String defaultEquation() {
+        return config.getDefaultEquation();
+    }
+
+    public int defaultPrecision() {
+        return settings.precision();
     }
 
     private GraphSettings withPrecision(int precision) {
@@ -324,12 +331,7 @@ public final class GraphRuntime implements AutoCloseable {
                 config.getScale(), config.getDefaultPrecision(), config.getMaxPrecision(), config.getMaxTriangles(), config.getMaxDisplayEntities());
     }
 
-    private static boolean isDebugTriangleCommand(String rawCommand) {
-        String command = rawCommand.startsWith("/") ? rawCommand.substring(1) : rawCommand;
-        return command.trim().equalsIgnoreCase("graph debug triangle");
-    }
-
-    private String renderedMessage(String expression, int requestedPrecision) {
+    public String renderedMessage(String expression, int requestedPrecision) {
         String message = "Graph rendered: " + expression + " at precision " + state.precision();
         if (requestedPrecision != state.precision()) {
             message += " (requested " + requestedPrecision + ", limited to " + state.precision() + ")";
@@ -342,7 +344,7 @@ public final class GraphRuntime implements AutoCloseable {
                 action, expression, precision, precision * precision, mesh.triangles().size(), state.surfaceEntityIds().size());
     }
 
-    private void persistQuietly() {
+    public void persistQuietly() {
         try {
             state.save(statePath);
         } catch (IOException e) {

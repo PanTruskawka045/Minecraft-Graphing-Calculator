@@ -5,7 +5,6 @@ import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.util.concurrent.ScheduledFuture;
-import me.pan_truskawka045.calculator.chat.CommandResult;
 import me.pan_truskawka045.calculator.entity.Entity;
 import me.pan_truskawka045.calculator.entity.EntityLocation;
 import me.pan_truskawka045.calculator.entity.EntityTracker;
@@ -102,18 +101,6 @@ public final class MinecraftConnection extends SimpleChannelInboundHandler<ByteB
         } catch (RuntimeException e) {
             LOGGER.warn("Disconnecting after malformed packet id {} in state {}: {}", packetId, state, e.getMessage());
             ctx.close();
-        }
-    }
-
-    void sendCommandResult(ChannelHandlerContext ctx, CommandResult result) {
-        player.sendMessage(result.message());
-        if (result.openDialog()) {
-            player.showDialog(runtime.currentEquationDialog());
-        } else if (result.sceneChanged()) {
-            SceneUpdate update = runtime.drainSceneUpdate();
-            runtime.broadcastGraphChanged(player, update, result.message());
-            LOGGER.info("{} changed graph scene; broadcast update removed={} added={}",
-                    player.name(), update.removedEntityIds().size(), update.addedEntities().size());
         }
     }
 
