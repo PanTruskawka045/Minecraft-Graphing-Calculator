@@ -67,12 +67,21 @@ public final class TextDisplayEntity extends DisplayEntity {
             int billboard,
             Matrix4d transform
     ) {
-        super(entityId, uuid, "minecraft:text_display", position, transform);
+        super(entityId, uuid, "minecraft:text_display", absolutePosition(position, transform), zeroOffsetTransform(transform));
         this.text = text;
         this.backgroundArgb = backgroundArgb;
         this.textOpacity = Math.max(0, Math.min(255, textOpacity));
         this.textColorRgb = textColorRgb == null ? null : textColorRgb & 0xFFFFFF;
         this.styleFlags = styleFlags & 0xFF;
         this.billboard = billboard & 0xFF;
+    }
+
+    private static Vector3d absolutePosition(Vector3d position, Matrix4d transform) {
+        Vector3d translation = transform.getTranslation(new Vector3d());
+        return new Vector3d(position).add(translation);
+    }
+
+    private static Matrix4d zeroOffsetTransform(Matrix4d transform) {
+        return new Matrix4d(transform).setTranslation(0.0, 0.0, 0.0);
     }
 }
