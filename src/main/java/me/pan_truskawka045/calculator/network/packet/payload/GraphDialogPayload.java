@@ -1,7 +1,7 @@
 package me.pan_truskawka045.calculator.network.packet.payload;
 
 import me.pan_truskawka045.calculator.dialog.EquationDialog;
-import me.pan_truskawka045.calculator.network.NbtCodec;
+import me.pan_truskawka045.calculator.network.codec.NbtCodec;
 
 import java.util.LinkedHashMap;
 import java.util.List;

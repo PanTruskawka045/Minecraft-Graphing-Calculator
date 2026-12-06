@@ -6,8 +6,8 @@ import me.pan_truskawka045.calculator.entity.TextDisplayEntity;
 import me.pan_truskawka045.calculator.graph.GraphColor;
 import me.pan_truskawka045.calculator.graph.GraphRenderer;
 import me.pan_truskawka045.calculator.math.EquationParser;
-import me.pan_truskawka045.calculator.network.ProtocolRegistry;
-import me.pan_truskawka045.calculator.network.VarIntCodec;
+import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
+import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

@@ -1,8 +1,8 @@
 package me.pan_truskawka045.calculator.network.packet.serverbound;
 
 import io.netty.buffer.ByteBuf;
-import me.pan_truskawka045.calculator.network.PacketCodec;
-import me.pan_truskawka045.calculator.network.VarIntCodec;
+import me.pan_truskawka045.calculator.network.codec.PacketCodec;
+import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
 
 import java.time.Instant;
 

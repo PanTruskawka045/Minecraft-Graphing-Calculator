@@ -1,10 +1,10 @@
 package me.pan_truskawka045.calculator.network.packet.clientbound;
 
 import io.netty.buffer.ByteBuf;
-import me.pan_truskawka045.calculator.network.LoginProfile;
-import me.pan_truskawka045.calculator.network.PacketCodec;
-import me.pan_truskawka045.calculator.network.ProtocolRegistry;
-import me.pan_truskawka045.calculator.network.VarIntCodec;
+import me.pan_truskawka045.calculator.network.connection.LoginProfile;
+import me.pan_truskawka045.calculator.network.codec.PacketCodec;
+import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
+import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
 import me.pan_truskawka045.calculator.network.packet.payload.PacketPayloads;
 
 public record ClientBoundPlayerInfoUpdatePacket(LoginProfile profile) implements ClientBoundPacket {

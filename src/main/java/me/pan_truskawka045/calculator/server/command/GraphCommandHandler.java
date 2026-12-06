@@ -1,6 +1,6 @@
 package me.pan_truskawka045.calculator.server.command;
 
-import me.pan_truskawka045.calculator.network.Player;
+import me.pan_truskawka045.calculator.network.connection.Player;
 import me.pan_truskawka045.calculator.server.*;
 import me.pan_truskawka045.calculator.server.command.subcommands.ClearGraphCommand;
 import me.pan_truskawka045.calculator.server.command.subcommands.DebugGraphCommand;

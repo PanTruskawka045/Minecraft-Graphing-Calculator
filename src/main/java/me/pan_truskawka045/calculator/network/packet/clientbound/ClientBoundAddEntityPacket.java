@@ -2,10 +2,10 @@ package me.pan_truskawka045.calculator.network.packet.clientbound;
 
 import io.netty.buffer.ByteBuf;
 import me.pan_truskawka045.calculator.entity.Entity;
-import me.pan_truskawka045.calculator.network.EntityTypeIds;
-import me.pan_truskawka045.calculator.network.PacketCodec;
-import me.pan_truskawka045.calculator.network.ProtocolRegistry;
-import me.pan_truskawka045.calculator.network.VarIntCodec;
+import me.pan_truskawka045.calculator.network.registry.EntityTypeIds;
+import me.pan_truskawka045.calculator.network.codec.PacketCodec;
+import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
+import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
 import me.pan_truskawka045.calculator.network.packet.payload.PacketPayloads;
 import org.joml.Vector3d;
 

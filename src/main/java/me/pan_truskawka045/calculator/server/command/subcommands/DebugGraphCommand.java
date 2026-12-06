@@ -2,7 +2,7 @@ package me.pan_truskawka045.calculator.server.command.subcommands;
 
 import lombok.RequiredArgsConstructor;
 import me.pan_truskawka045.calculator.entity.Entity;
-import me.pan_truskawka045.calculator.network.Player;
+import me.pan_truskawka045.calculator.network.connection.Player;
 import me.pan_truskawka045.calculator.server.GraphRuntime;
 import me.pan_truskawka045.calculator.server.command.GraphCommand;
 import org.slf4j.Logger;

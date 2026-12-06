@@ -4,9 +4,9 @@ import io.netty.buffer.ByteBuf;
 import me.pan_truskawka045.calculator.entity.BlockDisplayEntity;
 import me.pan_truskawka045.calculator.entity.Entity;
 import me.pan_truskawka045.calculator.entity.TextDisplayEntity;
-import me.pan_truskawka045.calculator.network.DisplayMetadataWriter;
-import me.pan_truskawka045.calculator.network.ProtocolRegistry;
-import me.pan_truskawka045.calculator.network.VarIntCodec;
+import me.pan_truskawka045.calculator.network.metadata.DisplayMetadataWriter;
+import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
+import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
 
 public record ClientBoundEntityDataPacket(Entity entity) implements ClientBoundPacket {
     @Override

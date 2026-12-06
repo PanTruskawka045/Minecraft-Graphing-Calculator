@@ -1,7 +1,7 @@
 package me.pan_truskawka045.calculator.network.packet.serverbound;
 
 import io.netty.buffer.ByteBuf;
-import me.pan_truskawka045.calculator.network.PacketCodec;
+import me.pan_truskawka045.calculator.network.codec.PacketCodec;
 
 public record ServerBoundChatCommandPacket(String command) implements ServerBoundPacket {
     public static ServerBoundChatCommandPacket deserialize(ByteBuf in) {

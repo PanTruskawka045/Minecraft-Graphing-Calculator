@@ -2,9 +2,9 @@ package me.pan_truskawka045.calculator.network.packet.serverbound;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import me.pan_truskawka045.calculator.network.NbtCodec;
-import me.pan_truskawka045.calculator.network.PacketCodec;
-import me.pan_truskawka045.calculator.network.VarIntCodec;
+import me.pan_truskawka045.calculator.network.codec.NbtCodec;
+import me.pan_truskawka045.calculator.network.codec.PacketCodec;
+import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;

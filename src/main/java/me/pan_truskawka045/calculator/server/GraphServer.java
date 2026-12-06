@@ -2,7 +2,7 @@ package me.pan_truskawka045.calculator.server;
 
 import me.pan_truskawka045.calculator.graph.GraphSettings;
 import me.pan_truskawka045.calculator.graph.GraphSettingsLoader;
-import me.pan_truskawka045.calculator.network.NettyServer;
+import me.pan_truskawka045.calculator.network.connection.NettyServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

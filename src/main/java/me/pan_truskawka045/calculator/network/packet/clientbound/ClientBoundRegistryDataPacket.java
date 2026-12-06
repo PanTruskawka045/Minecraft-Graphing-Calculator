@@ -1,7 +1,11 @@
 package me.pan_truskawka045.calculator.network.packet.clientbound;
 
 import io.netty.buffer.ByteBuf;
-import me.pan_truskawka045.calculator.network.*;
+import me.pan_truskawka045.calculator.network.codec.NbtCodec;
+import me.pan_truskawka045.calculator.network.codec.PacketCodec;
+import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
+import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
+import me.pan_truskawka045.calculator.network.registry.RegistryDataEntry;
 
 import java.util.List;
 

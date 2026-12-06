@@ -1,7 +1,7 @@
 package me.pan_truskawka045.calculator.network.packet.serverbound;
 
 import io.netty.buffer.ByteBuf;
-import me.pan_truskawka045.calculator.network.VarIntCodec;
+import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
 
 public record ServerBoundSwingPacket(int hand, int animationAction) implements ServerBoundPacket {
     private static final int MAIN_HAND = 0;
