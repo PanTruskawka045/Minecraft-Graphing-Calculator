@@ -6,6 +6,8 @@ import me.pan_truskawka045.calculator.entity.EntityIdAllocator;
 import me.pan_truskawka045.calculator.entity.EntityTracker;
 import me.pan_truskawka045.calculator.entity.TextDisplayEntity;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -13,6 +15,25 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GraphRendererTest {
+    @ParameterizedTest
+    @ValueSource(ints = {72, 96})
+    void defaultLimitsRenderTheCompleteSurfaceAtHighPrecision(int precision) {
+        GraphSettings defaults = GraphSettings.defaults();
+        GraphSettings settings = new GraphSettings(defaults.xMin(), defaults.xMax(), defaults.zMin(), defaults.zMax(),
+                defaults.yMin(), defaults.yMax(), defaults.scale(), precision, defaults.maxPrecision(),
+                defaults.maxTriangles(), defaults.maxDisplayEntities());
+        String equation = "e^-sqrt(x^2+z^2)";
+        GraphState state = new GraphState(equation, precision);
+        EntityTracker tracker = new EntityTracker();
+        GraphRenderer renderer = new GraphRenderer(new EntityIdAllocator(), tracker);
+
+        GraphMesh mesh = renderer.renderEquation(state, equation, settings);
+
+        int expectedTriangles = 2 * (precision - 1) * (precision - 1);
+        assertEquals(expectedTriangles, mesh.triangles().size());
+        assertEquals(expectedTriangles * GraphRenderer.displaysPerRenderedTriangle(), state.surfaceEntityIds().size());
+    }
+
     @Test
     void rendersAxesAndLabelsAsDisplayEntities() {
         GraphState state = new GraphState("x + z", 4);

@@ -1,23 +1,27 @@
 package me.pan_truskawka045.calculator.network.connection;
 
 import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.util.concurrent.ScheduledFuture;
 import me.pan_truskawka045.calculator.entity.Entity;
 import me.pan_truskawka045.calculator.entity.EntityLocation;
 import me.pan_truskawka045.calculator.entity.EntityTracker;
-import me.pan_truskawka045.calculator.network.codec.PacketCodec;
 import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
 import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
-import me.pan_truskawka045.calculator.network.packet.clientbound.ClientboundCommonPackets;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundConfigurationKeepAlivePacket;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundDisconnectPacket;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundFinishConfigurationPacket;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundPlayKeepAlivePacket;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundRegistryDataPacket;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundSelectKnownPacksPacket;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundUpdateTagsPacket;
 import me.pan_truskawka045.calculator.network.registry.KnownPack;
 import me.pan_truskawka045.calculator.network.registry.MinimalRegistryData;
+import me.pan_truskawka045.calculator.network.registry.MinimalRegistryTags;
 import me.pan_truskawka045.calculator.network.scene.PlayerChunkTracker;
 import me.pan_truskawka045.calculator.network.scene.PlayerSceneTracker;
 import me.pan_truskawka045.calculator.network.scene.ScenePacketBuilder;
-import me.pan_truskawka045.calculator.network.scene.SceneSender;
 import me.pan_truskawka045.calculator.server.GraphRuntime;
 import me.pan_truskawka045.calculator.server.SceneUpdate;
 import me.pan_truskawka045.calculator.server.ServerConfig;
@@ -42,7 +46,6 @@ public final class MinecraftConnection extends SimpleChannelInboundHandler<ByteB
     final ServerConfig config;
     final GraphRuntime runtime;
     private final boolean ownsRuntime;
-    final SceneSender sceneSender = new SceneSender(128);
     final ScenePacketBuilder scenePacketBuilder = new ScenePacketBuilder();
     final int playerEntityId = EntityTracker.nextEntityId();
     final Player player = new Player(playerEntityId, this, new EntityLocation(new Vector3d(INITIAL_PLAYER_X, INITIAL_PLAYER_Y, INITIAL_PLAYER_Z),
@@ -78,7 +81,7 @@ public final class MinecraftConnection extends SimpleChannelInboundHandler<ByteB
         this(config, runtime, false);
     }
 
-    MinecraftConnection(ServerConfig config, GraphRuntime runtime, boolean ownsRuntime) {
+   public  MinecraftConnection(ServerConfig config, GraphRuntime runtime, boolean ownsRuntime) {
         this.config = config;
         this.runtime = runtime;
         this.ownsRuntime = ownsRuntime;
@@ -105,7 +108,7 @@ public final class MinecraftConnection extends SimpleChannelInboundHandler<ByteB
                 case STATUS -> handshakeStatusHandler.handleStatus(ctx, packetId, packet);
                 case LOGIN -> loginConfigurationHandler.handleLogin(ctx, packetId, packet);
                 case CONFIGURATION -> loginConfigurationHandler.handleConfiguration(ctx, packetId, packet);
-                case PLAY -> playHandler.handlePlay(ctx, packetId, packet);
+                case PLAY -> playHandler.handlePlay(packetId, packet);
                 default -> LOGGER.warn("Unhandled packet id {} in state {}", packetId, state);
             }
         } catch (RuntimeException e) {
@@ -114,28 +117,28 @@ public final class MinecraftConnection extends SimpleChannelInboundHandler<ByteB
         }
     }
 
-    void sendPlayBootstrap(ChannelHandlerContext ctx) {
-        worldSender.sendPlayBootstrap(ctx);
+    void sendPlayBootstrap() {
+        worldSender.sendPlayBootstrap();
     }
 
-    void sendInitialScene(ChannelHandlerContext ctx) {
-        worldSender.sendInitialScene(ctx);
+    void sendInitialScene() {
+        worldSender.sendInitialScene();
     }
 
-    int sendTrackedScene(ChannelHandlerContext ctx, Collection<? extends Entity> entities) {
-        return worldSender.sendTrackedScene(ctx, entities);
+    int sendTrackedScene(Collection<? extends Entity> entities) {
+        return worldSender.sendTrackedScene(entities);
     }
 
-    void sendSharedSceneUpdate(ChannelHandlerContext ctx, SceneUpdate update) {
-        worldSender.sendSharedSceneUpdate(ctx, update);
+    void sendSharedSceneUpdate(SceneUpdate update) {
+        worldSender.sendSharedSceneUpdate(update);
     }
 
-    void sendSharedCurrentScene(ChannelHandlerContext ctx) {
-        worldSender.sendSharedCurrentScene(ctx);
+    void sendSharedCurrentScene() {
+        worldSender.sendSharedCurrentScene();
     }
 
-    void sendChunksAroundPlayer(ChannelHandlerContext ctx) {
-        worldSender.sendChunksAroundPlayer(ctx);
+    void sendChunksAroundPlayer() {
+        worldSender.sendChunksAroundPlayer();
     }
 
     void scheduleKeepAlive(ChannelHandlerContext ctx) {
@@ -156,7 +159,7 @@ public final class MinecraftConnection extends SimpleChannelInboundHandler<ByteB
             return;
         }
         if (!keepAlive.awaitingResponse()) {
-            sendKeepAlive(ctx);
+            sendKeepAlive();
         }
         scheduleKeepAlive(ctx);
     }
@@ -165,52 +168,51 @@ public final class MinecraftConnection extends SimpleChannelInboundHandler<ByteB
         return state == ConnectionState.PLAY;
     }
 
-    void sendKeepAlive(ChannelHandlerContext ctx) {
+    void sendKeepAlive() {
         long id = keepAlive.createId();
         keepAlive.markSent(id);
         if (state == ConnectionState.CONFIGURATION) {
-            writeRawPacket(ctx, ClientboundCommonPackets.configurationKeepAlive(id));
+            player.sendPacket(new ClientBoundConfigurationKeepAlivePacket(id));
         } else if (state == ConnectionState.PLAY) {
-            writeRawPacket(ctx, ClientboundCommonPackets.playKeepAlive(id));
+            player.sendPacket(new ClientBoundPlayKeepAlivePacket(id));
         }
     }
 
-    void sendSelectKnownPacks(ChannelHandlerContext ctx) {
+    void sendSelectKnownPacks() {
         waitingForKnownPacks = true;
-        writeRawPacket(ctx, ClientboundCommonPackets.selectKnownPacks(java.util.List.of(KnownPack.vanillaCore(ServerConfig.MINECRAFT_VERSION))));
+        player.sendPacket(new ClientBoundSelectKnownPacksPacket(List.of(KnownPack.vanillaCore(ServerConfig.MINECRAFT_VERSION))));
     }
 
-    void sendMinimalRegistryData(ChannelHandlerContext ctx) {
+    void sendMinimalRegistryData() {
         int count = 0;
-        for (ByteBuf registryPacket : MinimalRegistryData.encodedPackets()) {
-            writeRawPacket(ctx, registryPacket);
+        for (MinimalRegistryData.RegistryPacket registryPacket : MinimalRegistryData.packets()) {
+            player.sendPacket(new ClientBoundRegistryDataPacket(registryPacket.registry(), registryPacket.entries()));
             count++;
         }
         LOGGER.info("Sent {} minimal registry data packets", count);
     }
 
-    void sendMinimalConfiguration(ChannelHandlerContext ctx) {
+    void sendMinimalConfiguration() {
         if (waitingForKnownPacks) {
             LOGGER.debug("Deferring finish configuration until select_known_packs response");
             return;
         }
-        writeRawPacket(ctx, ClientboundCommonPackets.updateTags());
-        writePacket(ctx, ProtocolRegistry.Configuration.CLIENTBOUND_FINISH_CONFIGURATION, out -> {
-        });
+        player.sendPacket(new ClientBoundUpdateTagsPacket(MinimalRegistryTags.registries()));
+        player.sendPacket(new ClientBoundFinishConfigurationPacket());
     }
 
     void loginDisconnect(ChannelHandlerContext ctx, String message) {
-        writePacket(ctx, ProtocolRegistry.Login.CLIENTBOUND_LOGIN_DISCONNECT, out -> PacketCodec.writeString(out, "{\"text\":\"" + jsonEscape(message) + "\"}"));
+        player.sendPacket(new ClientBoundDisconnectPacket(ProtocolRegistry.Login.CLIENTBOUND_LOGIN_DISCONNECT, message));
         ctx.close();
     }
 
     void playDisconnect(ChannelHandlerContext ctx, String message) {
-        writePacket(ctx, ProtocolRegistry.Play.CLIENTBOUND_DISCONNECT, out -> PacketCodec.writeString(out, "{\"text\":\"" + jsonEscape(message) + "\"}"));
+        player.sendPacket(new ClientBoundDisconnectPacket(ProtocolRegistry.Play.CLIENTBOUND_DISCONNECT, message));
         ctx.close();
     }
 
     private void configurationDisconnect(ChannelHandlerContext ctx, String message) {
-        writePacket(ctx, ProtocolRegistry.Configuration.CLIENTBOUND_DISCONNECT, out -> PacketCodec.writeString(out, "{\"text\":\"" + jsonEscape(message) + "\"}"));
+        player.sendPacket(new ClientBoundDisconnectPacket(ProtocolRegistry.Configuration.CLIENTBOUND_DISCONNECT, message));
         ctx.close();
     }
 
@@ -258,28 +260,6 @@ public final class MinecraftConnection extends SimpleChannelInboundHandler<ByteB
                + ", surfaceEntities=" + runtime.state().surfaceEntityIds().size();
     }
 
-    void writePacket(ChannelHandlerContext ctx, int packetId, PacketWriter writer) {
-        ByteBuf out = Unpooled.buffer();
-        VarIntCodec.write(out, packetId);
-        writer.write(out);
-        outboundPacketsSent++;
-        ctx.writeAndFlush(out);
-    }
-
-    void writeRawPacket(ChannelHandlerContext ctx, ByteBuf packet) {
-        outboundPacketsSent++;
-        ctx.writeAndFlush(packet);
-    }
-
-    void queueRawPacket(ChannelHandlerContext ctx, ByteBuf packet) {
-        outboundPacketsSent++;
-        ctx.write(packet);
-    }
-
-    private static String jsonEscape(String value) {
-        return value.replace("\\", "\\\\").replace("\"", "\\\"");
-    }
-
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         LOGGER.warn("Connection error: {}", cause.toString());
@@ -301,7 +281,4 @@ public final class MinecraftConnection extends SimpleChannelInboundHandler<ByteB
         }
     }
 
-    interface PacketWriter {
-        void write(ByteBuf out);
-    }
 }

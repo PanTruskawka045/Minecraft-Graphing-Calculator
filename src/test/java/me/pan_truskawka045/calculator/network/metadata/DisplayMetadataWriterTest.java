@@ -5,7 +5,7 @@ import me.pan_truskawka045.calculator.entity.TextDisplayEntity;
 import me.pan_truskawka045.calculator.network.codec.NbtCodec;
 import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
 import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
-import me.pan_truskawka045.calculator.network.packet.clientbound.ClientboundPlayPackets;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundEntityDataPacket;
 import org.joml.Matrix4d;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
@@ -21,7 +21,7 @@ class DisplayMetadataWriterTest {
         TextDisplayEntity entity = new TextDisplayEntity(5, UUID.randomUUID(), new Vector3d(), "A", 0xAA112233,
             new Matrix4d().translation(1.0, 2.0, 3.0).scale(2.0, 0.5, 1.0));
 
-        ByteBuf packet = ClientboundPlayPackets.entityData(entity);
+        ByteBuf packet = new ClientBoundEntityDataPacket(entity, entity.billboard(), -1, 1.0f, 200, 0.1f).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_SET_ENTITY_DATA, VarIntCodec.read(packet));
         assertEquals(5, VarIntCodec.read(packet));
@@ -64,11 +64,42 @@ class DisplayMetadataWriterTest {
     }
 
     @Test
+    void displayMetadataUsesValuesProvidedByThePacketCreator() {
+        TextDisplayEntity entity = new TextDisplayEntity(11, UUID.randomUUID(), new Vector3d(), "A", 0,
+                new Matrix4d().scale(0.2));
+        ByteBuf packet = new ClientBoundEntityDataPacket(entity, 2, 42, 3.5f, 80, 0.7f).toByteBuf();
+        try {
+            VarIntCodec.read(packet);
+            VarIntCodec.read(packet);
+            skipEntriesUntil(packet, EntityMetadataIds.DISPLAY_BILLBOARD);
+            assertEquals(EntityDataSerializerIds.BYTE, VarIntCodec.read(packet));
+            assertEquals(2, packet.readUnsignedByte());
+            skipEntriesUntil(packet, EntityMetadataIds.DISPLAY_BRIGHTNESS);
+            assertEquals(EntityDataSerializerIds.INT, VarIntCodec.read(packet));
+            assertEquals(42, VarIntCodec.read(packet));
+            skipEntriesUntil(packet, EntityMetadataIds.DISPLAY_VIEW_RANGE);
+            assertEquals(EntityDataSerializerIds.FLOAT, VarIntCodec.read(packet));
+            assertEquals(3.5f, packet.readFloat());
+            skipEntriesUntil(packet, EntityMetadataIds.DISPLAY_WIDTH);
+            assertEquals(EntityDataSerializerIds.FLOAT, VarIntCodec.read(packet));
+            assertEquals(0.7f, packet.readFloat());
+            skipEntriesUntil(packet, EntityMetadataIds.DISPLAY_HEIGHT);
+            assertEquals(EntityDataSerializerIds.FLOAT, VarIntCodec.read(packet));
+            assertEquals(0.7f, packet.readFloat());
+            skipEntriesUntil(packet, EntityMetadataIds.TEXT_LINE_WIDTH);
+            assertEquals(EntityDataSerializerIds.INT, VarIntCodec.read(packet));
+            assertEquals(80, VarIntCodec.read(packet));
+        } finally {
+            packet.release();
+        }
+    }
+
+    @Test
     void textDisplayMetadataUsesConfiguredTextOpacity() {
         TextDisplayEntity entity = new TextDisplayEntity(7, UUID.randomUUID(), new Vector3d(), "A", 0xAA112233, 0,
             new Matrix4d());
 
-        ByteBuf packet = ClientboundPlayPackets.entityData(entity);
+        ByteBuf packet = new ClientBoundEntityDataPacket(entity, entity.billboard(), -1, 1.0f, 200, 0.1f).toByteBuf();
         VarIntCodec.read(packet);
         VarIntCodec.read(packet);
 
@@ -82,7 +113,7 @@ class DisplayMetadataWriterTest {
         TextDisplayEntity entity = new TextDisplayEntity(9, UUID.randomUUID(), new Vector3d(), " ", 0xFFFF0000, 255,
             null, 0x08, new Matrix4d());
 
-        ByteBuf packet = ClientboundPlayPackets.entityData(entity);
+        ByteBuf packet = new ClientBoundEntityDataPacket(entity, entity.billboard(), -1, 1.0f, 200, 0.1f).toByteBuf();
         VarIntCodec.read(packet);
         VarIntCodec.read(packet);
 
@@ -96,7 +127,7 @@ class DisplayMetadataWriterTest {
         TextDisplayEntity entity = new TextDisplayEntity(10, UUID.randomUUID(), new Vector3d(), "A", 0, 255,
             null, 0, TextDisplayEntity.BILLBOARD_CENTER, new Matrix4d());
 
-        ByteBuf packet = ClientboundPlayPackets.entityData(entity);
+        ByteBuf packet = new ClientBoundEntityDataPacket(entity, entity.billboard(), -1, 1.0f, 200, 0.1f).toByteBuf();
         VarIntCodec.read(packet);
         VarIntCodec.read(packet);
 
@@ -110,7 +141,7 @@ class DisplayMetadataWriterTest {
         TextDisplayEntity entity = new TextDisplayEntity(8, UUID.randomUUID(), new Vector3d(), "█", 0, 255, 0xFF0000,
             new Matrix4d());
 
-        ByteBuf packet = ClientboundPlayPackets.entityData(entity);
+        ByteBuf packet = new ClientBoundEntityDataPacket(entity, entity.billboard(), -1, 1.0f, 200, 0.1f).toByteBuf();
         VarIntCodec.read(packet);
         VarIntCodec.read(packet);
 
@@ -126,7 +157,7 @@ class DisplayMetadataWriterTest {
         Matrix4d transform = new Matrix4d().translation(0.0, 0.0, 0.0).rotateY(Math.PI / 2.0);
         TextDisplayEntity entity = new TextDisplayEntity(6, UUID.randomUUID(), new Vector3d(), "R", 0, transform);
 
-        ByteBuf packet = ClientboundPlayPackets.entityData(entity);
+        ByteBuf packet = new ClientBoundEntityDataPacket(entity, entity.billboard(), -1, 1.0f, 200, 0.1f).toByteBuf();
         VarIntCodec.read(packet);
         VarIntCodec.read(packet);
 

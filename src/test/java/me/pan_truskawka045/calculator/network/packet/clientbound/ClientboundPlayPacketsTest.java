@@ -8,6 +8,9 @@ import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
 import me.pan_truskawka045.calculator.network.connection.LoginProfile;
 import me.pan_truskawka045.calculator.network.metadata.EntityMetadataIds;
 import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
+import me.pan_truskawka045.calculator.network.packet.payload.CommonPlayerSpawnInfo;
+import me.pan_truskawka045.calculator.network.packet.payload.EmptyChunkPayload;
+import me.pan_truskawka045.calculator.network.packet.payload.GlobalPosition;
 import me.pan_truskawka045.calculator.network.registry.BlockStateIds;
 import me.pan_truskawka045.calculator.network.registry.EntityTypeIds;
 import me.pan_truskawka045.calculator.server.ServerConfig;
@@ -16,10 +19,15 @@ import org.joml.Vector3d;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.BitSet;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import static me.pan_truskawka045.calculator.network.packet.CommandNode.greedyStringArgument;
+import static me.pan_truskawka045.calculator.network.packet.CommandNode.integerArgument;
+import static me.pan_truskawka045.calculator.network.packet.CommandNode.literal;
+import static me.pan_truskawka045.calculator.network.packet.CommandNode.root;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -29,7 +37,7 @@ class ClientboundPlayPacketsTest {
         UUID uuid = UUID.fromString("00000000-0000-0000-0000-000000000123");
         TextDisplayEntity entity = new TextDisplayEntity(42, uuid, new Vector3d(1.25, 2.5, -3.75), "x", 0, new Matrix4d());
 
-        ByteBuf packet = ClientboundPlayPackets.addEntity(entity);
+        ByteBuf packet = new ClientBoundAddEntityPacket(entity, 0.0, 0.0, 0.0, entity.yaw(), 0).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_ADD_ENTITY, VarIntCodec.read(packet));
         assertEquals(42, VarIntCodec.read(packet));
@@ -48,7 +56,7 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void animateSerializesEntityIdAndAction() {
-        ByteBuf packet = ClientboundPlayPackets.animate(42, 3);
+        ByteBuf packet = new ClientBoundAnimatePacket(42, 3).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_ANIMATE, VarIntCodec.read(packet));
         assertEquals(42, VarIntCodec.read(packet));
@@ -58,7 +66,7 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void removeEntitiesSerializesIntIdList() {
-        ByteBuf packet = ClientboundPlayPackets.removeEntities(List.of(3, 4, 300));
+        ByteBuf packet = new ClientBoundRemoveEntitiesPacket(List.of(3, 4, 300)).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_REMOVE_ENTITIES, VarIntCodec.read(packet));
         assertEquals(3, VarIntCodec.read(packet));
@@ -71,7 +79,7 @@ class ClientboundPlayPacketsTest {
     @Test
     void playerInfoRemoveSerializesUuidList() {
         UUID uuid = UUID.fromString("00000000-0000-0000-0000-000000000123");
-        ByteBuf packet = ClientboundPlayPackets.playerInfoRemove(List.of(uuid));
+        ByteBuf packet = new ClientBoundPlayerInfoRemovePacket(List.of(uuid)).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_PLAYER_INFO_REMOVE, VarIntCodec.read(packet));
         assertEquals(1, VarIntCodec.read(packet));
@@ -84,7 +92,7 @@ class ClientboundPlayPacketsTest {
         TextDisplayEntity entity = new TextDisplayEntity(42, UUID.randomUUID(), new Vector3d(1.25, 2.5, -3.75), "x", 0, new Matrix4d());
         entity.rotation(90.0F, 15.0F);
 
-        ByteBuf packet = ClientboundPlayPackets.entityPositionSync(entity, true);
+        ByteBuf packet = new ClientBoundEntityPositionSyncPacket(entity, 0.0, 0.0, 0.0, true).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_ENTITY_POSITION_SYNC, VarIntCodec.read(packet));
         assertEquals(42, VarIntCodec.read(packet));
@@ -105,7 +113,7 @@ class ClientboundPlayPacketsTest {
         TextDisplayEntity entity = new TextDisplayEntity(42, UUID.randomUUID(), new Vector3d(), "x", 0, new Matrix4d());
         entity.rotation(90.0F, 15.0F);
 
-        ByteBuf packet = ClientboundPlayPackets.rotateHead(entity);
+        ByteBuf packet = new ClientBoundRotateHeadPacket(entity).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_ROTATE_HEAD, VarIntCodec.read(packet));
         assertEquals(42, VarIntCodec.read(packet));
@@ -115,7 +123,7 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void emptyEntityDataWritesEofMarker() {
-        ByteBuf packet = ClientboundPlayPackets.emptyEntityData(7);
+        ByteBuf packet = new ClientBoundEmptyEntityDataPacket(7).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_SET_ENTITY_DATA, VarIntCodec.read(packet));
         assertEquals(7, VarIntCodec.read(packet));
@@ -126,7 +134,7 @@ class ClientboundPlayPacketsTest {
     @Test
     void entityDataForTextDisplayContainsMetadataBeforeEof() {
         TextDisplayEntity entity = new TextDisplayEntity(7, UUID.randomUUID(), new Vector3d(), "A", 0, new Matrix4d());
-        ByteBuf packet = ClientboundPlayPackets.entityData(entity);
+        ByteBuf packet = new ClientBoundEntityDataPacket(entity, entity.billboard(), -1, 1.0f, 200, 0.1f).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_SET_ENTITY_DATA, VarIntCodec.read(packet));
         assertEquals(7, VarIntCodec.read(packet));
@@ -135,7 +143,7 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void systemChatSerializesLiteralComponentAndOverlayFlag() {
-        ByteBuf packet = ClientboundPlayPackets.systemChat("Graph ready", false);
+        ByteBuf packet = new ClientBoundSystemChatPacket("Graph ready", null, false).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_SYSTEM_CHAT, VarIntCodec.read(packet));
         assertEquals(8, packet.readUnsignedByte());
@@ -149,7 +157,7 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void coloredSystemChatSerializesColoredComponentAndOverlayFlag() {
-        ByteBuf packet = ClientboundPlayPackets.coloredSystemChat("Steve changed the graph", 0x33D17A, false);
+        ByteBuf packet = new ClientBoundSystemChatPacket("Steve changed the graph", 0x33D17A, false).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_SYSTEM_CHAT, VarIntCodec.read(packet));
         NbtCodec.Compound component = NbtCodec.readOptionalRootCompound(packet);
@@ -161,7 +169,7 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void serverDataSerializesMotdAndAbsentIcon() {
-        ByteBuf packet = ClientboundPlayPackets.serverData("Minecraft Graph Server");
+        ByteBuf packet = new ClientBoundServerDataPacket("Minecraft Graph Server", null).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_SERVER_DATA, VarIntCodec.read(packet));
         assertEquals(8, packet.readUnsignedByte());
@@ -175,25 +183,25 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void difficultyHeldSlotHealthAndCursorPacketsSerializePaper12111Payloads() {
-        ByteBuf difficulty = ClientboundPlayPackets.changeDifficultyEasyUnlocked();
+        ByteBuf difficulty = new ClientBoundChangeDifficultyPacket(1, false).toByteBuf();
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_CHANGE_DIFFICULTY, VarIntCodec.read(difficulty));
         assertEquals(1, difficulty.readUnsignedByte());
         assertEquals(false, difficulty.readBoolean());
         assertEquals(0, difficulty.readableBytes());
 
-        ByteBuf heldSlot = ClientboundPlayPackets.setHeldSlot(2);
+        ByteBuf heldSlot = new ClientBoundSetHeldSlotPacket(2).toByteBuf();
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_SET_HELD_SLOT, VarIntCodec.read(heldSlot));
         assertEquals(2, VarIntCodec.read(heldSlot));
         assertEquals(0, heldSlot.readableBytes());
 
-        ByteBuf health = ClientboundPlayPackets.setHealth(20.0F, 20, 5.0F);
+        ByteBuf health = new ClientBoundSetHealthPacket(20.0F, 20, 5.0F).toByteBuf();
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_SET_HEALTH, VarIntCodec.read(health));
         assertEquals(20.0F, health.readFloat());
         assertEquals(20, VarIntCodec.read(health));
         assertEquals(5.0F, health.readFloat());
         assertEquals(0, health.readableBytes());
 
-        ByteBuf cursor = ClientboundPlayPackets.emptyCursorItem();
+        ByteBuf cursor = new ClientBoundEmptyCursorItemPacket().toByteBuf();
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_SET_CURSOR_ITEM, VarIntCodec.read(cursor));
         assertEquals(0, VarIntCodec.read(cursor));
         assertEquals(0, cursor.readableBytes());
@@ -201,7 +209,7 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void emptyPlayerInventoryMenuSerializesContainerZeroWithEmptySlots() {
-        ByteBuf packet = ClientboundPlayPackets.emptyPlayerInventoryMenu();
+        ByteBuf packet = new ClientBoundEmptyPlayerInventoryMenuPacket(0, 0, 46).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_CONTAINER_SET_CONTENT, VarIntCodec.read(packet));
         assertEquals(0, VarIntCodec.read(packet));
@@ -216,7 +224,20 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void commandsSerializesGraphCommandTreeWithSetArguments() {
-        ByteBuf packet = ClientboundPlayPackets.commands();
+        ByteBuf packet = new ClientBoundCommandsPacket(new me.pan_truskawka045.calculator.network.packet.CommandNode[]{
+                root(1),
+                literal("graph", true, 2, 3, 4, 5, 8),
+                literal("clear", true),
+                literal("reset", true),
+                literal("info", true),
+                literal("set", false, 6),
+                integerArgument("precision", false, 7),
+                greedyStringArgument("equation", true),
+                literal("debug", false, 9, 10, 11),
+                literal("triangle", true),
+                literal("axes", true),
+                literal("packets", true)
+        }, 0).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_COMMANDS, VarIntCodec.read(packet));
         int nodeCount = VarIntCodec.read(packet);
@@ -259,11 +280,11 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void chunkBatchPacketsSerializePaper12111Payloads() {
-        ByteBuf start = ClientboundPlayPackets.chunkBatchStart();
+        ByteBuf start = new ClientBoundChunkBatchStartPacket().toByteBuf();
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_CHUNK_BATCH_START, VarIntCodec.read(start));
         assertEquals(0, start.readableBytes());
 
-        ByteBuf finished = ClientboundPlayPackets.chunkBatchFinished(9);
+        ByteBuf finished = new ClientBoundChunkBatchFinishedPacket(9).toByteBuf();
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_CHUNK_BATCH_FINISHED, VarIntCodec.read(finished));
         assertEquals(9, VarIntCodec.read(finished));
         assertEquals(0, finished.readableBytes());
@@ -272,7 +293,8 @@ class ClientboundPlayPacketsTest {
     @Test
     void playerInfoUpdateSerializesSingleOfflineCreativeProfile() {
         LoginProfile profile = LoginProfile.offline("Steve");
-        ByteBuf packet = ClientboundPlayPackets.playerInfoUpdate(profile);
+        ByteBuf packet = new ClientBoundPlayerInfoUpdatePacket(0xFF, List.of(
+                new ClientBoundPlayerInfoUpdatePacket.Entry(profile, null, 1, true, 0, null, 0, true))).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_PLAYER_INFO_UPDATE, VarIntCodec.read(packet));
         assertEquals(0xFF, packet.readUnsignedByte());
@@ -292,7 +314,9 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void loginSerializesMinimalOverworldSpawnInfo() {
-        ByteBuf packet = ClientboundPlayPackets.login(ServerConfig.defaults(), 99);
+        ByteBuf packet = new ClientBoundLoginPacket(99, false, List.of("minecraft:overworld"), 8,
+                ServerConfig.defaults().getViewDistance(), ServerConfig.defaults().getSimulationDistance(), false, true, false,
+                new CommonPlayerSpawnInfo(0, "minecraft:overworld", 0L, 1, -1, false, true, null, 0, 63), false).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_LOGIN, VarIntCodec.read(packet));
         assertEquals(99, packet.readInt());
@@ -321,7 +345,7 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void playerAbilitiesSerializesCreativeFlyingFlagsAndSpeeds() {
-        ByteBuf packet = ClientboundPlayPackets.playerAbilitiesCreativeFlying();
+        ByteBuf packet = new ClientBoundPlayerAbilitiesPacket(0x0F, 0.05F, 0.1F).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_PLAYER_ABILITIES, VarIntCodec.read(packet));
         assertEquals(0x0F, packet.readUnsignedByte());
@@ -332,7 +356,8 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void defaultSpawnPositionSerializesGlobalPosAndRotation() {
-        ByteBuf packet = ClientboundPlayPackets.defaultSpawnPosition(1, 65, -2, 90.0F, 15.0F);
+        ByteBuf packet = new ClientBoundDefaultSpawnPositionPacket(new GlobalPosition("minecraft:overworld", 1, 65, -2),
+                90.0F, 15.0F).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_SET_DEFAULT_SPAWN_POSITION, VarIntCodec.read(packet));
         assertEquals("minecraft:overworld", PacketCodec.readString(packet, 32767));
@@ -345,7 +370,8 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void playerPositionSerializesTeleportIdAbsolutePositionAndEmptyRelativeMask() {
-        ByteBuf packet = ClientboundPlayPackets.playerPosition(5, 10.5, 80.0, -12.25, 180.0F, 30.0F);
+        ByteBuf packet = new ClientBoundPlayerPositionPacket(5, 10.5, 80.0, -12.25, 0.0, 0.0, 0.0,
+                180.0F, 30.0F, 0).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_PLAYER_POSITION, VarIntCodec.read(packet));
         assertEquals(5, VarIntCodec.read(packet));
@@ -363,7 +389,7 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void gameEventSerializesUnsignedByteTypeAndFloatParameter() {
-        ByteBuf packet = ClientboundPlayPackets.gameEvent(13, 0.25F);
+        ByteBuf packet = new ClientBoundGameEventPacket(13, 0.25F).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_GAME_EVENT, VarIntCodec.read(packet));
         assertEquals(13, packet.readUnsignedByte());
@@ -373,7 +399,7 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void initializeBorderSerializesPaper12111Fields() {
-        ByteBuf packet = ClientboundPlayPackets.initializeBorder(1.5, -2.5, 10.0, 20.0, 300L, 29999984, 5, 15);
+        ByteBuf packet = new ClientBoundInitializeBorderPacket(1.5, -2.5, 10.0, 20.0, 300L, 29999984, 5, 15).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_INITIALIZE_BORDER, VarIntCodec.read(packet));
         assertEquals(1.5, packet.readDouble());
@@ -389,23 +415,23 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void chunkCacheAndTimePacketsSerializePrimitiveFields() {
-        ByteBuf center = ClientboundPlayPackets.setChunkCacheCenter(-2, 3);
+        ByteBuf center = new ClientBoundSetChunkCacheCenterPacket(-2, 3).toByteBuf();
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_SET_CHUNK_CACHE_CENTER, VarIntCodec.read(center));
         assertEquals(-2, VarIntCodec.read(center));
         assertEquals(3, VarIntCodec.read(center));
         assertEquals(0, center.readableBytes());
 
-        ByteBuf radius = ClientboundPlayPackets.setChunkCacheRadius(8);
+        ByteBuf radius = new ClientBoundSetChunkCacheRadiusPacket(8).toByteBuf();
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_SET_CHUNK_CACHE_RADIUS, VarIntCodec.read(radius));
         assertEquals(8, VarIntCodec.read(radius));
         assertEquals(0, radius.readableBytes());
 
-        ByteBuf simulation = ClientboundPlayPackets.setSimulationDistance(6);
+        ByteBuf simulation = new ClientBoundSetSimulationDistancePacket(6).toByteBuf();
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_SET_SIMULATION_DISTANCE, VarIntCodec.read(simulation));
         assertEquals(6, VarIntCodec.read(simulation));
         assertEquals(0, simulation.readableBytes());
 
-        ByteBuf time = ClientboundPlayPackets.setTime(100L, 200L, false);
+        ByteBuf time = new ClientBoundSetTimePacket(100L, 200L, false).toByteBuf();
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_SET_TIME, VarIntCodec.read(time));
         assertEquals(100L, time.readLong());
         assertEquals(200L, time.readLong());
@@ -415,7 +441,9 @@ class ClientboundPlayPacketsTest {
 
     @Test
     void emptyLevelChunkWithLightSerializesAirSectionsAndEmptyLightData() {
-        ByteBuf packet = ClientboundPlayPackets.emptyLevelChunkWithLight(-1, 2);
+        ByteBuf packet = new ClientBoundEmptyLevelChunkWithLightPacket(-1, 2,
+                new EmptyChunkPayload(24, Map.of(4, new long[37]), BlockStateIds.AIR, 57,
+                        BitSet.valueOf(new long[]{(1L << 26) - 1}))).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_LEVEL_CHUNK_WITH_LIGHT, VarIntCodec.read(packet));
         assertEquals(-1, packet.readInt());

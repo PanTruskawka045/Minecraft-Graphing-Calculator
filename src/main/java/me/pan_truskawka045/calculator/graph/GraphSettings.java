@@ -14,7 +14,7 @@ public record GraphSettings(
         int maxDisplayEntities
 ) {
     public static GraphSettings defaults() {
-        return new GraphSettings(-10.0, 10.0, -10.0, 10.0, -10.0, 10.0, 1.0, 32, 96, 20_000, 60_000);
+        return new GraphSettings(-10.0, 10.0, -10.0, 10.0, -10.0, 10.0, 1.0, 32, 96, 20_000);
     }
 
     public GraphSettings(
@@ -44,7 +44,8 @@ public record GraphSettings(
             int maxPrecision,
             int maxTriangles
     ) {
-        this(xMin, xMax, zMin, zMax, yMin, yMax, scale, precision, maxPrecision, maxTriangles, Math.max(maxTriangles, maxTriangles * 4));
+        this(xMin, xMax, zMin, zMax, yMin, yMax, scale, precision, maxPrecision, maxTriangles,
+                Math.multiplyExact(maxTriangles, GraphRenderer.displaysPerRenderedTriangle()));
     }
 
     public GraphSettings(

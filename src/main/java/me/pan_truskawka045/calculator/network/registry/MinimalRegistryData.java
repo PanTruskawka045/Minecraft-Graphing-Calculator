@@ -2,7 +2,7 @@ package me.pan_truskawka045.calculator.network.registry;
 
 import io.netty.buffer.ByteBuf;
 import me.pan_truskawka045.calculator.network.codec.NbtCodec;
-import me.pan_truskawka045.calculator.network.packet.clientbound.ClientboundCommonPackets;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundRegistryDataPacket;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -166,7 +166,7 @@ public final class MinimalRegistryData {
 
     public static List<ByteBuf> encodedPackets() {
         return PACKETS.stream()
-                .map(packet -> ClientboundCommonPackets.registryData(packet.registry(), packet.entries()))
+                .map(packet -> new ClientBoundRegistryDataPacket(packet.registry(), packet.entries()).toByteBuf())
                 .toList();
     }
 

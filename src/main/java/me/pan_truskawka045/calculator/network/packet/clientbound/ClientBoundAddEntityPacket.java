@@ -9,7 +9,8 @@ import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
 import me.pan_truskawka045.calculator.network.packet.payload.PacketPayloads;
 import org.joml.Vector3d;
 
-public record ClientBoundAddEntityPacket(Entity entity) implements ClientBoundPacket {
+public record ClientBoundAddEntityPacket(Entity entity, double velocityX, double velocityY, double velocityZ,
+                                        float headYaw, int data) implements ClientBoundPacket {
     @Override
     public int packetId() {
         return ProtocolRegistry.Play.CLIENTBOUND_ADD_ENTITY;
@@ -24,10 +25,10 @@ public record ClientBoundAddEntityPacket(Entity entity) implements ClientBoundPa
         out.writeDouble(position.x);
         out.writeDouble(position.y);
         out.writeDouble(position.z);
-        PacketPayloads.writeZeroLpVec3(out);
+        PacketPayloads.writeLpVec3(out, velocityX, velocityY, velocityZ);
         out.writeByte(PacketPayloads.packDegrees(entity.pitch()));
         out.writeByte(PacketPayloads.packDegrees(entity.yaw()));
-        out.writeByte(PacketPayloads.packDegrees(entity.yaw()));
-        VarIntCodec.write(out, 0);
+        out.writeByte(PacketPayloads.packDegrees(headYaw));
+        VarIntCodec.write(out, data);
     }
 }

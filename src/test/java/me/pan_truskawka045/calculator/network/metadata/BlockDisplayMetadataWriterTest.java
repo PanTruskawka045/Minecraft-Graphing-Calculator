@@ -4,7 +4,7 @@ import io.netty.buffer.ByteBuf;
 import me.pan_truskawka045.calculator.entity.BlockDisplayEntity;
 import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
 import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
-import me.pan_truskawka045.calculator.network.packet.clientbound.ClientboundPlayPackets;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundEntityDataPacket;
 import me.pan_truskawka045.calculator.network.registry.BlockStateIds;
 import org.joml.Matrix4d;
 import org.joml.Vector3d;
@@ -21,7 +21,7 @@ class BlockDisplayMetadataWriterTest {
         BlockDisplayEntity entity = new BlockDisplayEntity(9, UUID.randomUUID(), new Vector3d(), "minecraft:white_concrete",
             new Matrix4d().translation(1.0, 0.0, 0.0).scale(4.0, 0.25, 0.25));
 
-        ByteBuf packet = ClientboundPlayPackets.entityData(entity);
+        ByteBuf packet = new ClientBoundEntityDataPacket(entity, 0, -1, 1.0f, 200, 0.1f).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_SET_ENTITY_DATA, VarIntCodec.read(packet));
         assertEquals(9, VarIntCodec.read(packet));
@@ -35,7 +35,7 @@ class BlockDisplayMetadataWriterTest {
         BlockDisplayEntity entity = new BlockDisplayEntity(9, UUID.randomUUID(), new Vector3d(), "minecraft:unknown",
             new Matrix4d());
 
-        assertThrows(IllegalArgumentException.class, () -> ClientboundPlayPackets.entityData(entity));
+        assertThrows(IllegalArgumentException.class, () -> new ClientBoundEntityDataPacket(entity, 0, -1, 1.0f, 200, 0.1f).toByteBuf());
     }
 
     private static void skipEntriesUntil(ByteBuf packet, int wantedIndex) {

@@ -45,7 +45,7 @@ public final class ServerConfig {
     private int defaultPrecision = 32;
     private int maxPrecision = 96;
     private int maxTriangles = 20_000;
-    private int maxDisplayEntities = 60_000;
+    private int maxDisplayEntities = 120_000;
     private int renderTimeoutMillis = 2_000;
     private boolean debug;
 

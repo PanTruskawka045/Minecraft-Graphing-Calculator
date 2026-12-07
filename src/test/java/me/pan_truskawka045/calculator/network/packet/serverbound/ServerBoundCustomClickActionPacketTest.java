@@ -27,9 +27,9 @@ class ServerBoundCustomClickActionPacketTest {
 
         ServerBoundCustomClickActionPacket decoded = ServerBoundCustomClickActionPacket.deserialize(packet);
 
-        assertEquals("graph_submit", decoded.payload().get("action"));
-        assertEquals("x + z", decoded.payload().get("equation"));
-        assertEquals("12", decoded.payload().get("precision"));
-        assertEquals("sky", decoded.payload().get("color"));
+        assertEquals("minecraft:graph_submit", decoded.id());
+        assertEquals("x + z", NbtCodec.stringValue(decoded.payload(), "equation"));
+        assertEquals(12, NbtCodec.intLikeValue(decoded.payload(), "precision"));
+        assertEquals("sky", NbtCodec.stringValue(decoded.payload(), "color"));
     }
 }

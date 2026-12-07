@@ -7,7 +7,7 @@ import me.pan_truskawka045.calculator.network.packet.CommandNode;
 
 import java.util.Arrays;
 
-public record ClientBoundCommandsPacket(CommandNode[] nodes) implements ClientBoundPacket {
+public record ClientBoundCommandsPacket(CommandNode[] nodes, int rootIndex) implements ClientBoundPacket {
     public ClientBoundCommandsPacket {
         nodes = Arrays.copyOf(nodes, nodes.length);
     }
@@ -23,6 +23,6 @@ public record ClientBoundCommandsPacket(CommandNode[] nodes) implements ClientBo
         for (CommandNode node : nodes) {
             node.serialize(out);
         }
-        VarIntCodec.write(out, 0);
+        VarIntCodec.write(out, rootIndex);
     }
 }

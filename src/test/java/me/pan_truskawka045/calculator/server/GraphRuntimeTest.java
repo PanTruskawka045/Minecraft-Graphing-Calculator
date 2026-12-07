@@ -1,13 +1,12 @@
 package me.pan_truskawka045.calculator.server;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.netty.buffer.ByteBuf;
 import me.pan_truskawka045.calculator.entity.TextDisplayEntity;
 import me.pan_truskawka045.calculator.graph.GraphColor;
 import me.pan_truskawka045.calculator.graph.GraphRenderer;
 import me.pan_truskawka045.calculator.math.EquationParser;
 import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
-import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundPacket;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -59,9 +58,9 @@ class GraphRuntimeTest {
         assertEquals(axisCount, runtime.state().axisEntityIds().size());
         assertEquals(0, runtime.state().surfaceEntityIds().size());
         assertEquals(axisCount, runtime.tracker().entities().size());
-        List<ByteBuf> packets = runtime.drainSceneUpdatePackets();
+        List<ClientBoundPacket> packets = runtime.drainSceneUpdatePackets();
         assertEquals(1, packets.size());
-        assertEquals(ProtocolRegistry.Play.CLIENTBOUND_REMOVE_ENTITIES, VarIntCodec.read(packets.getFirst()));
+        assertEquals(ProtocolRegistry.Play.CLIENTBOUND_REMOVE_ENTITIES, packets.getFirst().packetId());
     }
 
     @Test
@@ -205,9 +204,9 @@ class GraphRuntimeTest {
 
         assertEquals("x + z", runtime.state().equation());
         assertEquals(9, runtime.state().precision());
-        List<ByteBuf> packets = runtime.drainSceneUpdatePackets();
+        List<ClientBoundPacket> packets = runtime.drainSceneUpdatePackets();
         assertFalse(packets.isEmpty());
-        assertEquals(ProtocolRegistry.Play.CLIENTBOUND_REMOVE_ENTITIES, VarIntCodec.read(packets.getFirst()));
+        assertEquals(ProtocolRegistry.Play.CLIENTBOUND_REMOVE_ENTITIES, packets.getFirst().packetId());
     }
 
     @Test
@@ -261,9 +260,9 @@ class GraphRuntimeTest {
         runtime.handleCommand("/graph debug triangle");
 
         assertEquals(GraphRenderer.displaysPerRenderedTriangle(), runtime.state().surfaceEntityIds().size());
-        List<ByteBuf> packets = runtime.drainSceneUpdatePackets();
+        List<ClientBoundPacket> packets = runtime.drainSceneUpdatePackets();
         assertFalse(packets.isEmpty());
-        assertEquals(ProtocolRegistry.Play.CLIENTBOUND_REMOVE_ENTITIES, VarIntCodec.read(packets.getFirst()));
+        assertEquals(ProtocolRegistry.Play.CLIENTBOUND_REMOVE_ENTITIES, packets.getFirst().packetId());
     }
 
     @Test

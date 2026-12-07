@@ -1,13 +1,16 @@
 package me.pan_truskawka045.calculator.network.connection;
 
 import io.netty.buffer.ByteBuf;
-import io.netty.channel.ChannelHandlerContext;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
+import me.pan_truskawka045.calculator.network.codec.NbtCodec;
 import me.pan_truskawka045.calculator.network.packet.serverbound.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 final class MinecraftPlayHandler {
@@ -15,13 +18,13 @@ final class MinecraftPlayHandler {
 
     private final MinecraftConnection connection;
 
-    void handlePlay(ChannelHandlerContext ctx, int packetId, ByteBuf packet) {
+    public void handlePlay(int packetId, ByteBuf packet) {
         switch (packetId) {
             case ProtocolRegistry.Play.SERVERBOUND_ACCEPT_TELEPORTATION -> {
                 ServerBoundAcceptTeleportationPacket accepted = ServerBoundAcceptTeleportationPacket.deserialize(packet);
                 LOGGER.debug("Teleport {} accepted by {}", accepted.teleportId(), playerName());
                 if (accepted.teleportId() == 1) {
-                    connection.sendInitialScene(ctx);
+                    connection.sendInitialScene();
                 }
             }
             case ProtocolRegistry.Play.SERVERBOUND_CHAT_COMMAND -> {
@@ -41,11 +44,11 @@ final class MinecraftPlayHandler {
             case ProtocolRegistry.Play.SERVERBOUND_PLAYER_LOADED -> {
                 ServerBoundPlayerLoadedPacket.deserialize(packet);
                 LOGGER.debug("Client finished player loading");
-                connection.sendInitialScene(ctx);
+                connection.sendInitialScene();
             }
             case ProtocolRegistry.Play.SERVERBOUND_CUSTOM_CLICK_ACTION -> {
                 ServerBoundCustomClickActionPacket customClickAction = ServerBoundCustomClickActionPacket.deserialize(packet);
-                connection.runtime.handleDialogPayload(customClickAction.payload(), connection.player);
+                connection.runtime.handleDialogPayload(dialogPayload(customClickAction), connection.player);
             }
             case ProtocolRegistry.Play.SERVERBOUND_KEEP_ALIVE -> {
                 ServerBoundKeepAlivePacket keepAlivePacket = ServerBoundKeepAlivePacket.deserialize(packet);
@@ -57,16 +60,36 @@ final class MinecraftPlayHandler {
             }
             case ProtocolRegistry.Play.SERVERBOUND_SWING -> {
                 ServerBoundSwingPacket swing = ServerBoundSwingPacket.deserialize(packet);
-                connection.runtime.broadcastPlayerAnimation(connection.player, swing.animationAction());
-                LOGGER.trace("Swing animation from {} hand={} action={}", playerName(), swing.hand(), swing.animationAction());
+                int action = swing.hand() == 0 ? 0 : 3;
+                connection.runtime.broadcastPlayerAnimation(connection.player, action);
+                LOGGER.trace("Swing animation from {} hand={} action={}", playerName(), swing.hand(), action);
             }
             default -> {
                 if (ServerBoundMovePlayerPacket.isMovePlayerPacket(packetId)) {
                     handleMovePlayerPacket(packetId, packet);
-                    connection.sendChunksAroundPlayer(ctx);
+                    connection.sendChunksAroundPlayer();
                 }
             }
         }
+    }
+
+    private static Map<String, String> dialogPayload(ServerBoundCustomClickActionPacket packet) {
+        Map<String, String> payload = new LinkedHashMap<>();
+        String id = packet.id();
+        payload.put("action", id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id);
+        String equation = NbtCodec.stringValue(packet.payload(), "equation");
+        if (equation != null) {
+            payload.put("equation", equation);
+        }
+        Integer precision = NbtCodec.intLikeValue(packet.payload(), "precision");
+        if (precision != null) {
+            payload.put("precision", Integer.toString(precision));
+        }
+        String color = NbtCodec.stringValue(packet.payload(), "color");
+        if (color != null) {
+            payload.put("color", color);
+        }
+        return payload;
     }
 
     private void handleMovePlayerPacket(int packetId, ByteBuf packet) {

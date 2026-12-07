@@ -5,6 +5,7 @@ import io.netty.channel.*;
 import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
+import io.netty.handler.flush.FlushConsolidationHandler;
 import me.pan_truskawka045.calculator.server.GraphRuntime;
 import me.pan_truskawka045.calculator.server.ServerConfig;
 import org.slf4j.Logger;
@@ -47,6 +48,7 @@ public final class NettyServer {
                     @Override
                     protected void initChannel(SocketChannel ch) {
                         ch.pipeline()
+                                .addLast("flushConsolidation", new FlushConsolidationHandler(128, true))
                                 .addLast("frameDecoder", new MinecraftFrameDecoder(2 * 1024 * 1024))
                                 .addLast("frameEncoder", new MinecraftFrameEncoder())
                                 .addLast("connection", new MinecraftConnection(config, runtime));

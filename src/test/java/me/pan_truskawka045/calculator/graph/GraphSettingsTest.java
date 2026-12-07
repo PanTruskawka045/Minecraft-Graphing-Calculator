@@ -53,6 +53,13 @@ class GraphSettingsTest {
     }
 
     @Test
+    void implicitDisplayBudgetCoversEverySliceOfTheTriangleBudget() {
+        GraphSettings settings = new GraphSettings(-1, 1, -1, 1, -10, 10, 72, 96, 20_000);
+
+        assertTrue(settings.maxDisplayEntities() >= settings.maxTriangles() * GraphRenderer.displaysPerRenderedTriangle());
+    }
+
+    @Test
     void rejectsInvalidRangesAndLimits() {
         assertThrows(IllegalArgumentException.class,
             () -> new GraphSettings(1, 1, -1, 1, -1, 1, 4, 16, 100));

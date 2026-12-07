@@ -1,6 +1,5 @@
 package me.pan_truskawka045.calculator.server;
 
-import io.netty.buffer.ByteBuf;
 import me.pan_truskawka045.calculator.dialog.DialogResponse;
 import me.pan_truskawka045.calculator.dialog.DialogResponseParser;
 import me.pan_truskawka045.calculator.dialog.DialogService;
@@ -11,6 +10,7 @@ import me.pan_truskawka045.calculator.entity.EntityTracker;
 import me.pan_truskawka045.calculator.graph.*;
 import me.pan_truskawka045.calculator.math.EquationException;
 import me.pan_truskawka045.calculator.network.connection.Player;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundPacket;
 import me.pan_truskawka045.calculator.network.scene.ScenePacketBuilder;
 import me.pan_truskawka045.calculator.server.command.GraphCommandHandler;
 import org.slf4j.Logger;
@@ -122,9 +122,9 @@ public final class GraphRuntime implements AutoCloseable {
         return mesh;
     }
 
-    public synchronized List<ByteBuf> drainSceneUpdatePackets() {
+    public synchronized List<ClientBoundPacket> drainSceneUpdatePackets() {
         SceneUpdate update = drainSceneUpdate();
-        List<ByteBuf> packets = new ArrayList<>();
+        List<ClientBoundPacket> packets = new ArrayList<>();
         if (!update.removedEntityIds().isEmpty()) {
             packets.add(scenePacketBuilder.removePacket(update.removedEntityIds()));
         }
@@ -144,7 +144,7 @@ public final class GraphRuntime implements AutoCloseable {
         return renderer.rerenderForPlayer(state);
     }
 
-    public synchronized List<ByteBuf> currentScenePackets() {
+    public synchronized List<ClientBoundPacket> currentScenePackets() {
         return scenePacketBuilder.spawnPackets(currentSceneEntities());
     }
 

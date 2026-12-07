@@ -5,9 +5,7 @@ import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
 import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
 import me.pan_truskawka045.calculator.network.packet.payload.PacketPayloads;
 
-public final class ClientBoundEmptyPlayerInventoryMenuPacket extends AbstractClientBoundPacket {
-    private static final int PLAYER_INVENTORY_MENU_SLOTS = 46;
-
+public record ClientBoundEmptyPlayerInventoryMenuPacket(int containerId, int stateId, int slots) implements ClientBoundPacket {
     @Override
     public int packetId() {
         return ProtocolRegistry.Play.CLIENTBOUND_CONTAINER_SET_CONTENT;
@@ -15,10 +13,10 @@ public final class ClientBoundEmptyPlayerInventoryMenuPacket extends AbstractCli
 
     @Override
     public void serialize(ByteBuf out) {
-        VarIntCodec.write(out, 0);
-        VarIntCodec.write(out, 0);
-        VarIntCodec.write(out, PLAYER_INVENTORY_MENU_SLOTS);
-        for (int i = 0; i < PLAYER_INVENTORY_MENU_SLOTS; i++) {
+        VarIntCodec.write(out, containerId);
+        VarIntCodec.write(out, stateId);
+        VarIntCodec.write(out, slots);
+        for (int i = 0; i < slots; i++) {
             PacketPayloads.writeEmptyItemStack(out);
         }
         PacketPayloads.writeEmptyItemStack(out);

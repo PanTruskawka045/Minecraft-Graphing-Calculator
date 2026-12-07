@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.BitSet;
 import java.util.UUID;
+import java.util.List;
 
 public final class PacketCodec {
     private static final int MAX_STRING_BYTES = 32767 * 4;
@@ -71,7 +72,19 @@ public final class PacketCodec {
     public static void writeGameProfile(ByteBuf out, LoginProfile profile) {
         writeUuid(out, profile.uuid());
         writeString(out, profile.name());
-        VarIntCodec.write(out, 0);
+        writeProfileProperties(out, profile.properties());
+    }
+
+    public static void writeProfileProperties(ByteBuf out, List<LoginProfile.Property> properties) {
+        VarIntCodec.write(out, properties.size());
+        for (LoginProfile.Property property : properties) {
+            writeString(out, property.name());
+            writeString(out, property.value());
+            out.writeBoolean(property.signature() != null);
+            if (property.signature() != null) {
+                writeString(out, property.signature());
+            }
+        }
     }
 
     public static void writeLiteralComponent(ByteBuf out, String text) {

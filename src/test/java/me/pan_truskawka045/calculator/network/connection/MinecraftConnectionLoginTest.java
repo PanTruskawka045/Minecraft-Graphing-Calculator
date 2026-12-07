@@ -2,13 +2,17 @@ package me.pan_truskawka045.calculator.network.connection;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.handler.flush.FlushConsolidationHandler;
 import me.pan_truskawka045.calculator.entity.Entity;
 import me.pan_truskawka045.calculator.network.codec.NbtCodec;
 import me.pan_truskawka045.calculator.network.codec.PacketCodec;
 import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
 import me.pan_truskawka045.calculator.network.packet.Packet;
 import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundPlayKeepAlivePacket;
 import me.pan_truskawka045.calculator.network.registry.KnownPack;
 import me.pan_truskawka045.calculator.network.registry.MinimalRegistryData;
 import me.pan_truskawka045.calculator.network.registry.RegistryDataEntry;
@@ -22,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.BitSet;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -247,6 +252,101 @@ class MinecraftConnectionLoginTest {
     }
 
     @Test
+    void playerCanSendClientBoundPacket() {
+        EmbeddedChannel channel = newChannel();
+        MinecraftConnection connection = channel.pipeline().get(MinecraftConnection.class);
+        try {
+            enterPlayAndDrainBootstrap(channel);
+
+            connection.player.sendPacket(new ClientBoundPlayKeepAlivePacket(1234L));
+            channel.runPendingTasks();
+
+            ByteBuf frame = channel.readOutbound();
+            assertNotNull(frame);
+            try {
+                ByteBuf payload = readFramePayload(frame);
+                assertEquals(ProtocolRegistry.Play.CLIENTBOUND_KEEP_ALIVE, VarIntCodec.read(payload));
+                assertEquals(1234L, payload.readLong());
+                assertEquals(0, payload.readableBytes());
+            } finally {
+                frame.release();
+            }
+        } finally {
+            channel.finishAndReleaseAll();
+            connection.runtime.close();
+        }
+    }
+
+    @Test
+    void playerPacketsKeepTheirOrderAndConsolidateFlushes() {
+        EmbeddedChannel channel = newChannel();
+        MinecraftConnection connection = channel.pipeline().get(MinecraftConnection.class);
+        AtomicInteger flushes = new AtomicInteger();
+        channel.pipeline().addFirst(new ChannelOutboundHandlerAdapter() {
+            @Override
+            public void flush(ChannelHandlerContext ctx) {
+                flushes.incrementAndGet();
+                ctx.flush();
+            }
+        });
+        try {
+            channel.pipeline().fireChannelRead(Unpooled.EMPTY_BUFFER);
+            for (long id = 0; id < 129; id++) {
+                connection.player.sendPacket(new ClientBoundPlayKeepAlivePacket(id));
+            }
+            assertEquals(1, flushes.get());
+            channel.pipeline().fireChannelReadComplete();
+            assertEquals(2, flushes.get());
+            assertEquals(129, connection.outboundPacketsSent);
+
+            for (long id = 0; id < 129; id++) {
+                ByteBuf frame = channel.readOutbound();
+                assertNotNull(frame);
+                try {
+                    ByteBuf payload = readFramePayload(frame);
+                    assertEquals(ProtocolRegistry.Play.CLIENTBOUND_KEEP_ALIVE, VarIntCodec.read(payload));
+                    assertEquals(id, payload.readLong());
+                    assertEquals(0, payload.readableBytes());
+                } finally {
+                    frame.release();
+                }
+            }
+            assertNoOutbound(channel);
+        } finally {
+            channel.finishAndReleaseAll();
+            connection.runtime.close();
+        }
+    }
+
+    @Test
+    void loginDisconnectFlushesPendingPacketsBeforeClosing() {
+        EmbeddedChannel channel = newChannel();
+        MinecraftConnection connection = channel.pipeline().get(MinecraftConnection.class);
+        try {
+            connection.player.sendPacket(new ClientBoundPlayKeepAlivePacket(1234L));
+            connection.loginDisconnect(channel.pipeline().context(connection), "test \"message\"");
+
+            assertOutboundPacketId(channel, ProtocolRegistry.Play.CLIENTBOUND_KEEP_ALIVE);
+            ByteBuf frame = channel.readOutbound();
+            assertNotNull(frame);
+            try {
+                ByteBuf payload = readFramePayload(frame);
+                assertEquals(ProtocolRegistry.Login.CLIENTBOUND_LOGIN_DISCONNECT, VarIntCodec.read(payload));
+                assertEquals("{\"text\":\"test \\\"message\\\"\"}", PacketCodec.readString(payload, 32767));
+                assertEquals(0, payload.readableBytes());
+            } finally {
+                frame.release();
+            }
+            assertEquals(2, connection.outboundPacketsSent);
+            assertEquals(false, channel.isActive());
+            assertNoOutbound(channel);
+        } finally {
+            channel.finishAndReleaseAll();
+            connection.runtime.close();
+        }
+    }
+
+    @Test
     void graphCommandOpensNativeDialogInPlayState() {
         EmbeddedChannel channel = newChannel();
         enterPlayAndDrainBootstrap(channel);
@@ -452,6 +552,12 @@ class MinecraftConnectionLoginTest {
         assertNoOutbound(first);
         releaseAllOutbound(second);
 
+        second.writeInbound(frame(packet(ProtocolRegistry.Play.SERVERBOUND_SWING, out -> VarIntCodec.write(out, 1))));
+        releaseAllPendingTasks(first);
+        assertAnimatePacket(first, runtime.players().get(1).entityId(), 3);
+        assertNoOutbound(first);
+        releaseAllOutbound(second);
+
         second.close().syncUninterruptibly();
         releaseAllPendingTasks(first);
         assertOutboundPacketId(first, ProtocolRegistry.Play.CLIENTBOUND_REMOVE_ENTITIES);
@@ -534,7 +640,8 @@ class MinecraftConnectionLoginTest {
     private EmbeddedChannel newChannel() {
         ServerConfig config = ServerConfig.defaults();
         GraphRuntime runtime = new GraphRuntime(config, tempDir.resolve("connection-state-" + System.nanoTime() + ".json"));
-        return new EmbeddedChannel(new MinecraftFrameDecoder(2 * 1024 * 1024), new MinecraftFrameEncoder(),
+        return new EmbeddedChannel(new FlushConsolidationHandler(128, true),
+            new MinecraftFrameDecoder(2 * 1024 * 1024), new MinecraftFrameEncoder(),
             new MinecraftConnection(config, runtime));
     }
 

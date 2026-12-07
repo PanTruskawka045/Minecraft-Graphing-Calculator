@@ -16,21 +16,24 @@ public final class DisplayMetadataWriter {
     private DisplayMetadataWriter() {
     }
 
-    public static void writeTextDisplayMetadata(ByteBuf out, TextDisplayEntity entity) {
-        writeDisplayBaseMetadata(out, entity);
+    public static void writeTextDisplayMetadata(ByteBuf out, TextDisplayEntity entity, int billboard, int brightness,
+                                                float viewRange, int lineWidth, float minimumDisplaySize) {
+        writeDisplayBaseMetadata(out, entity, billboard, brightness, viewRange, minimumDisplaySize);
         componentLiteral(out, EntityMetadataIds.TEXT_TEXT, entity.text(), entity.textColorRgb());
-        intValue(out, EntityMetadataIds.TEXT_LINE_WIDTH, 200);
+        intValue(out, EntityMetadataIds.TEXT_LINE_WIDTH, lineWidth);
         intValue(out, EntityMetadataIds.TEXT_BACKGROUND_COLOR, entity.backgroundArgb());
         byteValue(out, EntityMetadataIds.TEXT_OPACITY, entity.textOpacity());
         byteValue(out, EntityMetadataIds.TEXT_STYLE_FLAGS, entity.styleFlags());
     }
 
-    public static void writeBlockDisplayMetadata(ByteBuf out, BlockDisplayEntity entity) {
-        writeDisplayBaseMetadata(out, entity);
+    public static void writeBlockDisplayMetadata(ByteBuf out, BlockDisplayEntity entity, int billboard, int brightness,
+                                                 float viewRange, float minimumDisplaySize) {
+        writeDisplayBaseMetadata(out, entity, billboard, brightness, viewRange, minimumDisplaySize);
         blockState(out, EntityMetadataIds.BLOCK_DISPLAY_BLOCK_STATE, BlockStateIds.idFor(entity.blockState()));
     }
 
-    private static void writeDisplayBaseMetadata(ByteBuf out, DisplayEntity entity) {
+    private static void writeDisplayBaseMetadata(ByteBuf out, DisplayEntity entity, int billboard, int brightness,
+                                                  float viewRange, float minimumDisplaySize) {
         DisplayTransform decomposition = decomposeDisplayTransform(entity.transform());
 
         vector3(out, EntityMetadataIds.DISPLAY_TRANSLATION,
@@ -39,15 +42,11 @@ public final class DisplayMetadataWriter {
                 safeScale(decomposition.scale().x), safeScale(decomposition.scale().y), safeScale(decomposition.scale().z));
         quaternion(out, EntityMetadataIds.DISPLAY_LEFT_ROTATION, decomposition.leftRotation());
         quaternion(out, EntityMetadataIds.DISPLAY_RIGHT_ROTATION, decomposition.rightRotation());
-        byteValue(out, EntityMetadataIds.DISPLAY_BILLBOARD, billboard(entity));
-        intValue(out, EntityMetadataIds.DISPLAY_BRIGHTNESS, -1);
-        floatValue(out, EntityMetadataIds.DISPLAY_VIEW_RANGE, 1.0f);
-        floatValue(out, EntityMetadataIds.DISPLAY_WIDTH, Math.max(0.1f, safeScale(decomposition.scale().x)));
-        floatValue(out, EntityMetadataIds.DISPLAY_HEIGHT, Math.max(0.1f, safeScale(decomposition.scale().y)));
-    }
-
-    private static int billboard(DisplayEntity entity) {
-        return entity instanceof TextDisplayEntity textDisplay ? textDisplay.billboard() : TextDisplayEntity.BILLBOARD_FIXED;
+        byteValue(out, EntityMetadataIds.DISPLAY_BILLBOARD, billboard);
+        intValue(out, EntityMetadataIds.DISPLAY_BRIGHTNESS, brightness);
+        floatValue(out, EntityMetadataIds.DISPLAY_VIEW_RANGE, viewRange);
+        floatValue(out, EntityMetadataIds.DISPLAY_WIDTH, Math.max(minimumDisplaySize, safeScale(decomposition.scale().x)));
+        floatValue(out, EntityMetadataIds.DISPLAY_HEIGHT, Math.max(minimumDisplaySize, safeScale(decomposition.scale().y)));
     }
 
     private static DisplayTransform decomposeDisplayTransform(Matrix4d transform) {

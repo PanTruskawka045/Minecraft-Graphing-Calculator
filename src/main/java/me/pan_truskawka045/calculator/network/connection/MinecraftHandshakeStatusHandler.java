@@ -4,8 +4,9 @@ import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
-import me.pan_truskawka045.calculator.network.codec.PacketCodec;
 import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundPongResponsePacket;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundStatusResponsePacket;
 import me.pan_truskawka045.calculator.network.packet.serverbound.ServerBoundIntentionPacket;
 import me.pan_truskawka045.calculator.network.packet.serverbound.ServerBoundPingRequestPacket;
 import me.pan_truskawka045.calculator.network.packet.serverbound.ServerBoundStatusRequestPacket;
@@ -42,12 +43,11 @@ final class MinecraftHandshakeStatusHandler {
         switch (packetId) {
             case ProtocolRegistry.Status.SERVERBOUND_STATUS_REQUEST -> {
                 ServerBoundStatusRequestPacket.deserialize(packet);
-                connection.writePacket(ctx, ProtocolRegistry.Status.CLIENTBOUND_STATUS_RESPONSE,
-                        out -> PacketCodec.writeString(out, connection.statusJson()));
+                connection.player.sendPacket(new ClientBoundStatusResponsePacket(connection.statusJson()));
             }
             case ProtocolRegistry.Status.SERVERBOUND_PING_REQUEST -> {
                 ServerBoundPingRequestPacket ping = ServerBoundPingRequestPacket.deserialize(packet);
-                connection.writePacket(ctx, ProtocolRegistry.Status.CLIENTBOUND_PONG_RESPONSE, out -> out.writeLong(ping.payload()));
+                connection.player.sendPacket(new ClientBoundPongResponsePacket(ping.payload()));
             }
             default -> LOGGER.warn("Unknown status packet id {}", packetId);
         }

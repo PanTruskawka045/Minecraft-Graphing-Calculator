@@ -2,15 +2,25 @@ package me.pan_truskawka045.calculator.network.connection;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
-import io.netty.util.ReferenceCountUtil;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 import me.pan_truskawka045.calculator.dialog.EquationDialog;
+import me.pan_truskawka045.calculator.dialog.GraphDialogPayload;
 import me.pan_truskawka045.calculator.entity.Entity;
 import me.pan_truskawka045.calculator.entity.EntityLocation;
-import me.pan_truskawka045.calculator.network.packet.clientbound.ClientboundCommonPackets;
-import me.pan_truskawka045.calculator.network.packet.clientbound.ClientboundPlayPackets;
+import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundAddEntityPacket;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundAnimatePacket;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundEmptyEntityDataPacket;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundEntityPositionSyncPacket;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundPacket;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundPlayerInfoRemovePacket;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundPlayerInfoUpdatePacket;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundRemoveEntitiesPacket;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundRotateHeadPacket;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundShowDialogPacket;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundSystemChatPacket;
 import me.pan_truskawka045.calculator.server.SceneUpdate;
 import org.joml.Vector3d;
 
@@ -53,7 +63,7 @@ public final class Player extends Entity {
     }
 
     public void sendMessage(String message, boolean overlay) {
-        sendPacket(ClientboundPlayPackets.systemChat(message, overlay));
+        sendPacket(new ClientBoundSystemChatPacket(message, null, overlay));
     }
 
     public void sendMessageLater(String message) {
@@ -64,11 +74,11 @@ public final class Player extends Entity {
     }
 
     public void sendColoredMessage(String message, int rgb) {
-        sendPacket(ClientboundPlayPackets.coloredSystemChat(message, rgb, false));
+        sendPacket(new ClientBoundSystemChatPacket(message, rgb, false));
     }
 
     public void showDialog(EquationDialog dialog) {
-        sendPacket(ClientboundCommonPackets.showGraphDialogPlay(dialog));
+        sendPacket(new ClientBoundShowDialogPacket(ProtocolRegistry.Play.CLIENTBOUND_SHOW_DIALOG, GraphDialogPayload.toTag(dialog)));
     }
 
     public void showPlayer(Player other) {
@@ -76,11 +86,12 @@ public final class Player extends Entity {
         if (other == this || otherProfile == null) {
             return;
         }
-        sendPacket(ClientboundPlayPackets.playerInfoUpdate(otherProfile));
-        sendPacket(ClientboundPlayPackets.addEntity(other));
-        sendPacket(ClientboundPlayPackets.emptyEntityData(other.entityId()));
-        sendPacket(ClientboundPlayPackets.entityPositionSync(other, true));
-        sendPacket(ClientboundPlayPackets.rotateHead(other));
+        sendPacket(new ClientBoundPlayerInfoUpdatePacket(0xFF, List.of(
+                new ClientBoundPlayerInfoUpdatePacket.Entry(otherProfile, null, 1, true, 0, null, 0, true))));
+        sendPacket(new ClientBoundAddEntityPacket(other, 0.0, 0.0, 0.0, other.yaw(), 0));
+        sendPacket(new ClientBoundEmptyEntityDataPacket(other.entityId()));
+        sendPacket(new ClientBoundEntityPositionSyncPacket(other, 0.0, 0.0, 0.0, true));
+        sendPacket(new ClientBoundRotateHeadPacket(other));
     }
 
     public void hidePlayer(Player other) {
@@ -88,20 +99,20 @@ public final class Player extends Entity {
         if (other == this || otherProfile == null) {
             return;
         }
-        sendPacket(ClientboundPlayPackets.removeEntities(List.of(other.entityId())));
-        sendPacket(ClientboundPlayPackets.playerInfoRemove(List.of(otherProfile.uuid())));
+        sendPacket(new ClientBoundRemoveEntitiesPacket(List.of(other.entityId())));
+        sendPacket(new ClientBoundPlayerInfoRemovePacket(List.of(otherProfile.uuid())));
     }
 
     public void syncPlayerPosition(Player other, boolean onGround) {
         if (other != this && other.profile() != null) {
-            sendPacket(ClientboundPlayPackets.entityPositionSync(other, onGround));
-            sendPacket(ClientboundPlayPackets.rotateHead(other));
+            sendPacket(new ClientBoundEntityPositionSyncPacket(other, 0.0, 0.0, 0.0, onGround));
+            sendPacket(new ClientBoundRotateHeadPacket(other));
         }
     }
 
     public void syncPlayerAnimation(Player other, int action) {
         if (other != this && other.profile() != null) {
-            sendPacket(ClientboundPlayPackets.animate(other.entityId(), action));
+            sendPacket(new ClientBoundAnimatePacket(other.entityId(), action));
         }
     }
 
@@ -111,9 +122,9 @@ public final class Player extends Entity {
             return;
         }
         if (currentContext.executor().inEventLoop()) {
-            connection.sendSharedSceneUpdate(currentContext, update);
+            connection.sendSharedSceneUpdate(update);
         } else {
-            currentContext.executor().execute(() -> connection.sendSharedSceneUpdate(currentContext, update));
+            currentContext.executor().execute(() -> connection.sendSharedSceneUpdate(update));
         }
     }
 
@@ -123,9 +134,9 @@ public final class Player extends Entity {
             return;
         }
         if (currentContext.executor().inEventLoop()) {
-            connection.sendSharedCurrentScene(currentContext);
+            connection.sendSharedCurrentScene();
         } else {
-            currentContext.executor().execute(() -> connection.sendSharedCurrentScene(currentContext));
+            currentContext.executor().execute(connection::sendSharedCurrentScene);
         }
     }
 
@@ -140,30 +151,31 @@ public final class Player extends Entity {
         return connection.packetDebugReport();
     }
 
-    public void sendPacket(ByteBuf packet) {
+    public void sendPacket(ClientBoundPacket packet) {
         ChannelHandlerContext currentContext = context;
         if (currentContext == null || !currentContext.channel().isActive()) {
-            ReferenceCountUtil.release(packet);
             return;
         }
+        ByteBuf buffer = packet.toByteBuf();
         if (currentContext.executor().inEventLoop()) {
-            connection.writeRawPacket(currentContext, packet);
+            writePacket(currentContext, buffer);
         } else {
-            currentContext.executor().execute(() -> connection.writeRawPacket(currentContext, packet));
+            try {
+                currentContext.executor().execute(() -> writePacket(currentContext, buffer));
+            } catch (RuntimeException e) {
+                buffer.release();
+                throw e;
+            }
         }
     }
 
-    public void queuePacket(ByteBuf packet) {
-        ChannelHandlerContext currentContext = context;
-        if (currentContext == null || !currentContext.channel().isActive()) {
-            ReferenceCountUtil.release(packet);
+    private void writePacket(ChannelHandlerContext currentContext, ByteBuf buffer) {
+        if (!currentContext.channel().isActive()) {
+            buffer.release();
             return;
         }
-        if (currentContext.executor().inEventLoop()) {
-            connection.queueRawPacket(currentContext, packet);
-        } else {
-            currentContext.executor().execute(() -> connection.queueRawPacket(currentContext, packet));
-        }
+        connection.outboundPacketsSent++;
+        currentContext.writeAndFlush(buffer);
     }
 
     public void disconnect(String message) {

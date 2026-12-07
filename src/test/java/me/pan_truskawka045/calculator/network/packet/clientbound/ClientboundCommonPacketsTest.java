@@ -2,12 +2,14 @@ package me.pan_truskawka045.calculator.network.packet.clientbound;
 
 import io.netty.buffer.ByteBuf;
 import me.pan_truskawka045.calculator.dialog.EquationDialog;
+import me.pan_truskawka045.calculator.dialog.GraphDialogPayload;
 import me.pan_truskawka045.calculator.graph.GraphColor;
 import me.pan_truskawka045.calculator.network.codec.NbtCodec;
 import me.pan_truskawka045.calculator.network.codec.PacketCodec;
 import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
 import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
 import me.pan_truskawka045.calculator.network.registry.KnownPack;
+import me.pan_truskawka045.calculator.network.registry.MinimalRegistryTags;
 import me.pan_truskawka045.calculator.network.registry.RegistryDataEntry;
 import org.junit.jupiter.api.Test;
 
@@ -18,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class ClientboundCommonPacketsTest {
     @Test
     void configurationKeepAliveSerializesPacketIdAndLongPayload() {
-        ByteBuf packet = ClientboundCommonPackets.configurationKeepAlive(123456789L);
+        ByteBuf packet = new ClientBoundConfigurationKeepAlivePacket(123456789L).toByteBuf();
 
         assertEquals(ProtocolRegistry.Configuration.CLIENTBOUND_KEEP_ALIVE, VarIntCodec.read(packet));
         assertEquals(123456789L, packet.readLong());
@@ -27,7 +29,7 @@ class ClientboundCommonPacketsTest {
 
     @Test
     void playKeepAliveSerializesPacketIdAndLongPayload() {
-        ByteBuf packet = ClientboundCommonPackets.playKeepAlive(987654321L);
+        ByteBuf packet = new ClientBoundPlayKeepAlivePacket(987654321L).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_KEEP_ALIVE, VarIntCodec.read(packet));
         assertEquals(987654321L, packet.readLong());
@@ -36,7 +38,7 @@ class ClientboundCommonPacketsTest {
 
     @Test
     void selectKnownPacksSerializesVanillaCorePack() {
-        ByteBuf packet = ClientboundCommonPackets.selectKnownPacks(List.of(KnownPack.vanillaCore("1.21.11")));
+        ByteBuf packet = new ClientBoundSelectKnownPacksPacket(List.of(KnownPack.vanillaCore("1.21.11"))).toByteBuf();
 
         assertEquals(ProtocolRegistry.Configuration.CLIENTBOUND_SELECT_KNOWN_PACKS, VarIntCodec.read(packet));
         assertEquals(1, VarIntCodec.read(packet));
@@ -46,8 +48,8 @@ class ClientboundCommonPacketsTest {
 
     @Test
     void registryDataSerializesKnownVanillaEntriesWithEmptyData() {
-        ByteBuf packet = ClientboundCommonPackets.registryData("minecraft:chat_type",
-            List.of(RegistryDataEntry.knownVanilla("minecraft:chat"), RegistryDataEntry.knownVanilla("minecraft:raw")));
+        ByteBuf packet = new ClientBoundRegistryDataPacket("minecraft:chat_type",
+            List.of(RegistryDataEntry.knownVanilla("minecraft:chat"), RegistryDataEntry.knownVanilla("minecraft:raw"))).toByteBuf();
 
         assertEquals(ProtocolRegistry.Configuration.CLIENTBOUND_REGISTRY_DATA, VarIntCodec.read(packet));
         assertEquals("minecraft:chat_type", PacketCodec.readString(packet, 32767));
@@ -61,11 +63,11 @@ class ClientboundCommonPacketsTest {
 
     @Test
     void registryDataSerializesEntriesWithNbtData() {
-        ByteBuf packet = ClientboundCommonPackets.registryData("minecraft:dimension_type",
+        ByteBuf packet = new ClientBoundRegistryDataPacket("minecraft:dimension_type",
             List.of(RegistryDataEntry.withData("minecraft:overworld", NbtCodec.compound(java.util.Map.of(
                 "height", NbtCodec.intValue(384),
                 "min_y", NbtCodec.intValue(-64)
-            )))));
+            ))))).toByteBuf();
 
         assertEquals(ProtocolRegistry.Configuration.CLIENTBOUND_REGISTRY_DATA, VarIntCodec.read(packet));
         assertEquals("minecraft:dimension_type", PacketCodec.readString(packet, 32767));
@@ -80,7 +82,7 @@ class ClientboundCommonPacketsTest {
 
     @Test
     void updateEnabledFeaturesSerializesVanillaFeatureSet() {
-        ByteBuf packet = ClientboundCommonPackets.updateEnabledFeatures();
+        ByteBuf packet = new ClientBoundUpdateEnabledFeaturesPacket(List.of("minecraft:vanilla")).toByteBuf();
 
         assertEquals(ProtocolRegistry.Configuration.CLIENTBOUND_UPDATE_ENABLED_FEATURES, VarIntCodec.read(packet));
         assertEquals(1, VarIntCodec.read(packet));
@@ -90,7 +92,7 @@ class ClientboundCommonPacketsTest {
 
     @Test
     void updateTagsSerializesRegistryTagPayloadsNeededForKnownVanillaData() {
-        ByteBuf packet = ClientboundCommonPackets.updateTags();
+        ByteBuf packet = new ClientBoundUpdateTagsPacket(MinimalRegistryTags.registries()).toByteBuf();
 
         assertEquals(ProtocolRegistry.Configuration.CLIENTBOUND_UPDATE_TAGS, VarIntCodec.read(packet));
         assertEquals(6, VarIntCodec.read(packet));
@@ -144,7 +146,8 @@ class ClientboundCommonPacketsTest {
 
     @Test
     void showGraphDialogPlaySerializesDirectDialogHolderAsNbtCompound() {
-        ByteBuf packet = ClientboundCommonPackets.showGraphDialogPlay(EquationDialog.graph("sin(x)", 32, 96, GraphColor.RED));
+        ByteBuf packet = new ClientBoundShowDialogPacket(ProtocolRegistry.Play.CLIENTBOUND_SHOW_DIALOG,
+                GraphDialogPayload.toTag(EquationDialog.graph("sin(x)", 32, 96, GraphColor.RED))).toByteBuf();
 
         assertEquals(ProtocolRegistry.Play.CLIENTBOUND_SHOW_DIALOG, VarIntCodec.read(packet));
         assertEquals(0, VarIntCodec.read(packet));

@@ -10,8 +10,13 @@ public interface ClientBoundPacket extends Packet {
 
     default ByteBuf toByteBuf() {
         ByteBuf out = Unpooled.buffer();
-        VarIntCodec.write(out, packetId());
-        serialize(out);
-        return out;
+        try {
+            VarIntCodec.write(out, packetId());
+            serialize(out);
+            return out;
+        } catch (RuntimeException | Error e) {
+            out.release();
+            throw e;
+        }
     }
 }

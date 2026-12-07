@@ -2,6 +2,7 @@ package me.pan_truskawka045.calculator.server;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import me.pan_truskawka045.calculator.graph.GraphRenderer;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,6 +25,8 @@ class ServerConfigTest {
         assertEquals("0.0.0.0", config.getHost());
         assertEquals(25565, config.getPort());
         assertEquals("sin(x) * cos(z)", config.getDefaultEquation());
+        int maxGridTriangles = 2 * (config.getMaxPrecision() - 1) * (config.getMaxPrecision() - 1);
+        assertTrue(config.getMaxDisplayEntities() >= maxGridTriangles * GraphRenderer.displaysPerRenderedTriangle());
         assertTrue(Files.exists(configFile));
         String json = Files.readString(configFile);
         assertFalse(json.contains("protocolVersion"));

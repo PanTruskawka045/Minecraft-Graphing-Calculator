@@ -4,8 +4,8 @@ import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
-import me.pan_truskawka045.calculator.network.codec.PacketCodec;
 import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
+import me.pan_truskawka045.calculator.network.packet.clientbound.ClientBoundLoginFinishedPacket;
 import me.pan_truskawka045.calculator.network.packet.serverbound.*;
 import me.pan_truskawka045.calculator.network.registry.KnownPack;
 import me.pan_truskawka045.calculator.server.ServerConfig;
@@ -30,14 +30,13 @@ final class MinecraftLoginConfigurationHandler {
                                                     + " for Minecraft " + ServerConfig.MINECRAFT_VERSION);
                     return;
                 }
-                connection.writePacket(ctx, ProtocolRegistry.Login.CLIENTBOUND_LOGIN_FINISHED,
-                        out -> PacketCodec.writeGameProfile(out, connection.profile));
+                connection.player.sendPacket(new ClientBoundLoginFinishedPacket(connection.profile));
             }
             case ProtocolRegistry.Login.SERVERBOUND_LOGIN_ACKNOWLEDGED -> {
                 ServerBoundLoginAcknowledgedPacket.deserialize(packet);
                 LOGGER.info("Login acknowledged by {}", connection.profile == null ? "unknown" : connection.profile.name());
                 connection.state = ConnectionState.CONFIGURATION;
-                connection.sendSelectKnownPacks(ctx);
+                connection.sendSelectKnownPacks();
             }
             default -> LOGGER.warn("Unknown login packet id {}", packetId);
         }
@@ -49,7 +48,7 @@ final class MinecraftLoginConfigurationHandler {
                 ServerBoundFinishConfigurationPacket.deserialize(packet);
                 LOGGER.info("Client finished configuration; entering play bootstrap");
                 connection.state = ConnectionState.PLAY;
-                connection.sendPlayBootstrap(ctx);
+                connection.sendPlayBootstrap();
                 connection.markOnline();
                 connection.scheduleKeepAlive(ctx);
             }
@@ -71,8 +70,8 @@ final class MinecraftLoginConfigurationHandler {
                     LOGGER.debug("Client selected known pack {}", knownPack);
                 }
                 connection.waitingForKnownPacks = false;
-                connection.sendMinimalRegistryData(ctx);
-                connection.sendMinimalConfiguration(ctx);
+                connection.sendMinimalRegistryData();
+                connection.sendMinimalConfiguration();
             }
             default -> LOGGER.warn("Unknown configuration packet id {}", packetId);
         }

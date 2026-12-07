@@ -5,8 +5,9 @@ import me.pan_truskawka045.calculator.network.packet.ProtocolRegistry;
 import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
 import me.pan_truskawka045.calculator.network.packet.payload.PacketPayloads;
 
-public record ClientBoundPlayerPositionPacket(int teleportId, double x, double y, double z, float yaw,
-                                              float pitch) implements ClientBoundPacket {
+public record ClientBoundPlayerPositionPacket(int teleportId, double x, double y, double z,
+                                              double velocityX, double velocityY, double velocityZ,
+                                              float yaw, float pitch, int relativeFlags) implements ClientBoundPacket {
     @Override
     public int packetId() {
         return ProtocolRegistry.Play.CLIENTBOUND_PLAYER_POSITION;
@@ -16,9 +17,9 @@ public record ClientBoundPlayerPositionPacket(int teleportId, double x, double y
     public void serialize(ByteBuf out) {
         VarIntCodec.write(out, teleportId);
         PacketPayloads.writeVec3(out, x, y, z);
-        PacketPayloads.writeVec3(out, 0.0, 0.0, 0.0);
+        PacketPayloads.writeVec3(out, velocityX, velocityY, velocityZ);
         out.writeFloat(yaw);
         out.writeFloat(pitch);
-        out.writeInt(0);
+        out.writeInt(relativeFlags);
     }
 }

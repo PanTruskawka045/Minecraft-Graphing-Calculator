@@ -2,23 +2,31 @@ package me.pan_truskawka045.calculator.network.packet.payload;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import me.pan_truskawka045.calculator.network.registry.BlockStateIds;
 import me.pan_truskawka045.calculator.network.codec.PacketCodec;
 import me.pan_truskawka045.calculator.network.codec.VarIntCodec;
+import me.pan_truskawka045.calculator.network.packet.Packet;
 
 import java.util.BitSet;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
-public class EmptyChunkPayload {
-    private static final int OVERWORLD_SECTION_COUNT = 24;
-    private static final int OVERWORLD_LIGHT_SECTION_COUNT = OVERWORLD_SECTION_COUNT + 2;
-    private static final int EMPTY_HEIGHTMAP_LONGS = 37;
-    private static final int HEIGHTMAP_TYPE_MOTION_BLOCKING = 4;
-    private static final int THE_VOID_BIOME_ID = 57;
-
-    private EmptyChunkPayload() {
+public record EmptyChunkPayload(int sectionCount, Map<Integer, long[]> heightmaps,
+                                int blockStateId, int biomeId, BitSet emptyBlockLightSections) implements Packet {
+    public EmptyChunkPayload {
+        Map<Integer, long[]> copy = new LinkedHashMap<>();
+        heightmaps.forEach((type, heights) -> copy.put(type, heights.clone()));
+        heightmaps = Collections.unmodifiableMap(copy);
+        emptyBlockLightSections = (BitSet) emptyBlockLightSections.clone();
     }
 
-    public static void writeChunkData(ByteBuf out) {
+    @Override
+    public void serialize(ByteBuf out) {
+        writeChunkData(out);
+        writeLightData(out);
+    }
+
+    private void writeChunkData(ByteBuf out) {
         writeEmptyHeightmaps(out);
 
         ByteBuf emptySection = Unpooled.buffer();
@@ -26,8 +34,8 @@ public class EmptyChunkPayload {
             writeEmptySection(emptySection);
             int sectionBytes = emptySection.readableBytes();
 
-            VarIntCodec.write(out, OVERWORLD_SECTION_COUNT * sectionBytes);
-            for (int i = 0; i < OVERWORLD_SECTION_COUNT; i++) {
+            VarIntCodec.write(out, sectionCount * sectionBytes);
+            for (int i = 0; i < sectionCount; i++) {
                 out.writeBytes(emptySection, emptySection.readerIndex(), sectionBytes);
             }
         } finally {
@@ -37,10 +45,8 @@ public class EmptyChunkPayload {
         VarIntCodec.write(out, 0);
     }
 
-    public static void writeLightData(ByteBuf out) {
+    private void writeLightData(ByteBuf out) {
         BitSet empty = new BitSet();
-        BitSet emptyBlockLightSections = new BitSet();
-        emptyBlockLightSections.set(0, OVERWORLD_LIGHT_SECTION_COUNT);
 
         PacketCodec.writeBitSet(out, empty);
         PacketCodec.writeBitSet(out, empty);
@@ -51,20 +57,18 @@ public class EmptyChunkPayload {
         VarIntCodec.write(out, 0);
     }
 
-    private static void writeEmptyHeightmaps(ByteBuf out) {
-        VarIntCodec.write(out, 1);
-        writeEmptyHeightmap(out, HEIGHTMAP_TYPE_MOTION_BLOCKING);
+    private void writeEmptyHeightmaps(ByteBuf out) {
+        VarIntCodec.write(out, heightmaps.size());
+        heightmaps.forEach((type, heights) -> {
+            VarIntCodec.write(out, type);
+            PacketCodec.writeLongArray(out, heights);
+        });
     }
 
-    private static void writeEmptyHeightmap(ByteBuf out, int heightmapTypeId) {
-        VarIntCodec.write(out, heightmapTypeId);
-        PacketCodec.writeLongArray(out, new long[EMPTY_HEIGHTMAP_LONGS]);
-    }
-
-    private static void writeEmptySection(ByteBuf out) {
+    private void writeEmptySection(ByteBuf out) {
         out.writeShort(0);
-        writeSingleValuePalettedContainer(out, BlockStateIds.AIR);
-        writeSingleValuePalettedContainer(out, THE_VOID_BIOME_ID);
+        writeSingleValuePalettedContainer(out, blockStateId);
+        writeSingleValuePalettedContainer(out, biomeId);
     }
 
     private static void writeSingleValuePalettedContainer(ByteBuf out, int globalPaletteId) {
